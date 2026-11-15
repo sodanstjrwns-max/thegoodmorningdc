@@ -461,3 +461,23 @@ img.clinician-portrait{object-fit:contain!important;object-position:center top!i
 @media(max-width:760px){.console-top{letter-spacing:0}}
 @media(max-width:389px){.promise-line{gap:8px}}
 @media(max-width:760px){.doctor-grid .doctor-card p{min-height:3.6em}}
+
+/* 2026-11-14 관리자 통합 통계: 일별 방문 표·유입 경로·상위 페이지 제목 링크(강도욱 원장 요청). */
+.stx-table-wrap h3 small{font-size:12px;color:#5f655a;font-weight:500}
+.stx-table .tl .stx-page,.stx-table .tl .stx-path{display:block;white-space:normal;overflow-wrap:anywhere}
+.stx-table a.stx-page{color:#242725;font-weight:650;text-decoration:underline;text-decoration-color:#c9c7b8;text-underline-offset:3px}
+.stx-table a.stx-page:hover,.stx-table a.stx-page:focus-visible{text-decoration-color:#7d6b2a;color:#5b4d1c}
+.stx-table .stx-path{font-size:12px;color:#5f655a;margin-top:2px}
+.stx-table td{vertical-align:top}
+.stx-daily-scroll{max-height:440px;overflow:auto;-webkit-overflow-scrolling:touch}
+.stx-daily .stx-table thead th{position:sticky;top:0;background:#fff;z-index:1;text-align:right}
+.stx-daily .stx-table thead th:first-child{text-align:left}
+.stx-daily .stx-table .tl{width:22%;max-width:none;overflow:visible;white-space:nowrap}
+.stx-daily .stx-table tfoot td{position:sticky;bottom:0;background:#f7f6ef;font-weight:700;border-top:1px solid #deddd2}
+.stx-users{position:relative;min-width:96px}
+.stx-users .stx-bar{position:absolute;left:8px;right:auto;top:50%;height:8px;margin-top:-4px;width:calc((100% - 52px) * var(--w) / 100);max-width:calc(100% - 52px);background:#e4dcc0;border-radius:2px}
+.stx-users span:last-child{position:relative}
+.stx-wd{color:#5f655a;font-size:12px}.stx-wd.sun{color:#b42318}.stx-wd.sat{color:#2556a8}
+.stx-note{font-size:12px;color:#5f655a;margin:10px 0 0;line-height:1.6}
+@media(min-width:640px){.stx-tables .stx-pages{grid-column:span 2}}
+@media(min-width:1100px){.stx-tables{grid-template-columns:repeat(4,1fr)}}

@@ -18,7 +18,7 @@ export const branchGeo:Record<string,{latitude:number;longitude:number}>={cheong
 export const initialChannels = [
  {key:'blog-cheongnyangni',title:'공식 네이버 블로그',branch:'cheongnyangni',type:'naver',url:'https://blog.naver.com/thegoodmorningdent',feedId:'thegoodmorningdent',source:officialSource,enabled:true},
  {key:'youtube',title:'더굿모닝치과 YouTube',branch:'all',type:'youtube',url:'https://www.youtube.com/channel/UCYLjg7-qpfI4ev-QkfpubFQ',feedId:'UCYLjg7-qpfI4ev-QkfpubFQ',source:officialSource,enabled:true},
- {key:'column',title:'강도욱 원장 칼럼 · 인블로그',branch:'cheongnyangni',type:'column',url:'https://thegoodmorningdc.kr/blog/',feedId:'',source:officialSource,enabled:true},
+ {key:'column',title:'강도욱 원장 칼럼',branch:'cheongnyangni',type:'column',url:'https://thegoodmorningdc.kr/blog/',feedId:'',source:officialSource,enabled:true},
  // Profile name/location and indexed clinician posts match Cheongnyangni.
  // External link only: no Instagram scraping, embedded feed or inferred branch account.
  {key:'instagram-cheongnyangni',title:'더굿모닝치과 인스타그램',branch:'cheongnyangni',type:'instagram',url:'https://www.instagram.com/_thegoodmorning/',feedId:'',source:'https://www.instagram.com/_thegoodmorning/',enabled:true}

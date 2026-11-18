@@ -16,13 +16,13 @@ function spark(values:number[],color:string){if(!values||values.length<2)return 
 const card=(label:string,value:string,foot='')=>`<div class="stx-card"><div class="stx-label">${label}</div><div class="stx-value">${value}</div><div class="stx-foot">${foot}</div></div>`
 const table=(title:string,heads:string[],rows:string[][],cls='')=>`<div class="stx-table-wrap${cls?' '+cls:''}"><h3>${title}</h3>${rows.length?`<table class="stx-table"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'tr':'tl'}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="stx-empty">데이터 수집 중입니다</p>'}</div>`
 // 상위 페이지: 검색콘솔이 주는 주소는 한글이 %EC… 로 인코딩돼 읽을 수 없으므로 풀어서 제목처럼 보여 주고, 누르면 새 창에서 그 페이지가 열리게 한다 (2026-11-14 강도욱 원장 요청).
-const PAGE_NAMES:Record<string,string>={'/':'홈(메인)','/blog':'블로그 목록','/column':'원장 칼럼','/pricing':'비용 안내','/doctors':'의료진','/contact':'오시는 길','/faq':'자주 묻는 질문','/video':'원장 설명 영상','/encyclopedia':'치과 백과사전'}
+const PAGE_NAMES:Record<string,string>={'/':'홈(메인)','/blog':'대표원장 칼럼 목록','/column':'원장 칼럼','/pricing':'비용 안내','/doctors':'의료진','/contact':'오시는 길','/faq':'자주 묻는 질문','/video':'원장 설명 영상','/encyclopedia':'치과 백과사전'}
 function pageCell(raw:any){
  let u:URL|null=null;try{u=new URL(String(raw??''))}catch{}
  let path=u?u.pathname:String(raw??'/')||'/';try{path=decodeURIComponent(path)}catch{}
  const blog=/^\/blog\/./.test(path),slug=blog?path.slice(6).replace(/\/$/,''):'',words=slug.replace(/-?\d+$/,'').replace(/-/g,' ').trim()
- const name=blog?(words||`블로그 글 ${slug}`):(PAGE_NAMES[path.replace(/\/$/,'')||'/']||path)
- const sub=blog?'블로그 글':(PAGE_NAMES[path.replace(/\/$/,'')||'/']?path:'')
+ const name=blog?(words||`칼럼 글 ${slug}`):(PAGE_NAMES[path.replace(/\/$/,'')||'/']||path)
+ const sub=blog?'칼럼 글':(PAGE_NAMES[path.replace(/\/$/,'')||'/']?path:'')
  const href=u&&/^https?:$/.test(u.protocol)?u.href:''
  const label=href?`<a class="stx-page" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(path)}">${esc(name)}<span aria-hidden="true">&nbsp;↗</span></a>`:`<span class="stx-page">${esc(name)}</span>`
  return label+(sub?`<span class="stx-path">${esc(sub)}</span>`:'')

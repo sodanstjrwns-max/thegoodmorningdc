@@ -50,7 +50,7 @@ export function localizeHTML(html:string,locale:Locale,path:string,origin:string
   }
   if(/^<style\b/i.test(block))return block
   return block.split(/(<[^>]+>)/g).map(token=>{
-   if(token.startsWith('<'))return token.replace(/(alt|title|aria-label|placeholder|content)="([^"]*)"/g,(_m,a,v)=>`${a}="${esc(translate(decode(v),locale))}"`).replace(/(href|action)="(\/[^" ]*)"/g,(m,a,p)=>/^\/(?:static|media|films|api|admin|en|ja|zh)(?:\/|\?|#|$)/.test(p)?m:`${a}="${localPath(p,locale)}"`)
+   if(token.startsWith('<'))return token.replace(/(alt|title|aria-label|placeholder|content)="([^"]*)"/g,(_m,a,v)=>`${a}="${esc(translate(decode(v),locale))}"`).replace(/(href|action)="(\/[^" ]*)"/g,(m,a,p)=>/^\/(?:static|media|films|api|admin|en|ja|zh)(?:\/|\?|#|$)/.test(p)||/^\/[^/?#]+\.(?:ico|png|svg|webp|jpe?g|webmanifest)(?:[?#]|$)/.test(p)?m:`${a}="${localPath(p,locale)}"`)
    const translated=translate(decode(token),locale);return translated===decode(token)?token:esc(translated)
   }).join('')
  }).join('')

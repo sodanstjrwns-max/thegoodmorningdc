@@ -41,7 +41,11 @@ const blogHost=(env:Env)=>{const o=productionOrigin(env.PUBLIC_SITE_URL);return 
 app.use('*',async(c,next)=>{const u=new URL(c.req.url),p=u.pathname;if(p!=='/blog'&&!p.startsWith('/blog/'))return next();const BLOG_HOST=blogHost(c.env);if(u.hostname!==BLOG_HOST){if(['GET','HEAD'].includes(c.req.method))return c.redirect('https://'+BLOG_HOST+p+u.search,301);return next()}
   const sub=p==='/blog'||p==='/blog/'?'/':p.slice('/blog'.length),target=new URL('https://proxy.inblog.dev/tgm-dental'+(sub==='/'?'':sub)+u.search)
   const req=new Request(target.toString(),c.req.raw);req.headers.set('Host','proxy.inblog.dev');req.headers.set('X-Inblog-Public-Host',u.host);req.headers.set('X-Forwarded-Host',u.host);req.headers.set('X-Forwarded-Prefix','/blog');req.headers.set('X-Forwarded-Proto','https');const ip=c.req.header('CF-Connecting-IP');if(ip)req.headers.set('X-Forwarded-For',ip)
-  try{return await fetch(req)}catch{return c.text('칼럼을 잠시 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',502)}})
+  let res:Response;try{res=await fetch(req)}catch{return c.text('칼럼을 잠시 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',502)}
+  // 2026-12-06 네이버 서치어드바이저: 인블로그 본문 이미지 중 alt 속성이 아예 없는 것 → 글 제목(og:title)을 기본 alt 로.
+  const HR=(globalThis as any).HTMLRewriter;if(!HR||!(res.headers.get('content-type')||'').includes('text/html'))return res
+  let postTitle='';const fallbackAlt='더굿모닝치과 칼럼 이미지'
+  return new HR().on('meta[property="og:title"]',{element(e:any){if(!postTitle)postTitle=(e.getAttribute('content')||'').replace(/\s*[|｜-]\s*더굿모닝.*$/,'').trim()}}).on('img:not([alt])',{element(e:any){e.setAttribute('alt',postTitle||fallbackAlt)}}).transform(res)})
 // 옛 홈페이지(그누보드 원페이지) 주소 → 새 페이지 1:1 (2026-10-31)
 const LEGACY:Record<string,string>={'/index.php':'/','/price.pdf':'/pricing','/site.webmanifest':'/'}
 app.use('*',async(c,next)=>{const p=new URL(c.req.url).pathname;if(['GET','HEAD'].includes(c.req.method)){if(LEGACY[p])return c.redirect(LEGACY[p],301);if(p.startsWith('/bbs/'))return c.redirect('/',301)}await next()})

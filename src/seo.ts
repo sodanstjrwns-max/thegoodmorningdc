@@ -1,4 +1,4 @@
-import {branchGeo,branchPlaceUrl,type Content} from './content'
+import {branchGeo,branchPostal,branchPlaceUrl,type Content} from './content'
 import {textSummary} from './markdown'
 import {hubs} from './area'
 import {topics,topicPath,topicByPath,OG_SIZE} from './area-topics'
@@ -28,37 +28,38 @@ export function pageDescription(path:string,title:string,c:Content,override=''){
   ...Object.fromEntries(hubs.map(h=>['/area/'+h.slug,h.description])),
   ...Object.fromEntries(topics.map(t=>[topicPath(t),t.description])),
   '/treatments':'임플란트·수면센터·일반 보존·잇몸 구강외과 진료를 증상별로 찾아보세요. 각 진료의 과정, 주의사항, 관련 의료진과 질문답변을 안내합니다.',
-  '/doctors':c.doctors.map(d=>d.name).join('·')+' 원장의 제공 프로필, 전체 학력과 경력, 전문과목 및 관련 진료를 확인하세요.',
+  '/doctors':'더굿모닝치과 의료진 '+c.doctors.map(d=>d.name).join('·')+' 원장을 소개합니다. 원장별 전문과목, 전체 학력과 경력, 담당하는 진료 분야를 확인하세요.',
   '/mission':'아버지가 시작한 치과를 이어온 강도욱 원장의 이야기. 충분히 듣는 진료, 지역 내 폭넓은 치료, 치과 공포를 덜어내는 세 가지 약속입니다.',
-  '/directions':c.branches.map(b=>b.name+' '+b.address+' · '+b.station).join(' / '),
-  '/reservation':'더굿모닝치과의 전화, 공식 네이버 예약, 카카오 상담을 안내합니다. 진료시간과 내원 전 준비사항을 확인하세요.',
-  '/pricing':'병원 제공 비급여 수가표입니다. 레진·인레이·크라운·임플란트·틀니·미백·제증명 항목별 금액과 원본 PDF를 확인하세요.',
-  '/video':'강도욱 원장이 설명하는 수면치료·앞니·임플란트 재수술·장애인 진료·상악동·치료비 영상과 공식 YouTube 최신 목록입니다.',
-  '/faq':'예약·내원 준비와 진료별 질문답변. 수면치료, 임플란트, 보존치료, 잇몸치료의 과정과 한계를 읽고 관련 진료로 이동하세요.',
-  '/encyclopedia':'치은·치조골·교합·지대주 등 치과 용어를 가나다 색인과 검색으로 찾고 쉬운 설명 및 관련 진료를 확인하세요.',
-  '/visiting':'해외·타지역에서 방문하기 전 예약, 이전 진료기록, 복용 약, 회복 일정과 귀국 후 관리 준비를 안내합니다.',
-  '/tour':'제공받은 더굿모닝치과 실제 공간 사진, CT·구강스캐너·원내 기공소와 환자 상태 관찰 장비를 소개합니다.',
-  '/contents':'원장 칼럼·설명 영상·건강정보·백과사전·증상별 안내·FAQ를 한곳에서 찾아보세요.',
+  '/directions':c.branches.map(b=>b.name+' 오시는 길: '+b.address+' · '+b.station+'. 진료시간 '+b.hours.slice(0,3).map(([d,h])=>d+' '+h.replace(/\s*—\s*/g,'–')).join(', ')+'. 전화 '+b.phone+'.').join(' / '),
+  '/reservation':'더굿모닝치과의 전화 상담'+(c.branches[0]?'('+c.branches[0].phone+')':'')+', 공식 네이버 예약, 카카오 상담, 홈페이지 예약 상담 신청 방법을 안내합니다. 진료시간과 내원 전 준비사항도 함께 확인하세요.',
+  '/pricing':'더굿모닝치과가 제공한 비급여 수가표입니다. 레진·인레이·크라운·임플란트·틀니·미백·제증명 항목별 금액과 원본 PDF를 확인하세요. 정확한 치료 계획과 총비용은 진료 후 안내합니다.',
+  '/video':'강도욱 원장이 설명하는 수면치료·앞니·임플란트 재수술·장애인 진료·상악동·치료비 영상과 방송 출연 영상, 공식 YouTube 채널의 최신 목록을 주제별로 모았습니다.',
+  '/faq':'더굿모닝치과 자주 묻는 질문. 예약·내원 준비와 진료별 질문답변을 모았습니다. 수면치료, 임플란트, 보존치료, 잇몸치료의 과정과 한계를 읽고 관련 진료 안내로 이동하세요.',
+  '/encyclopedia':'치과에서 들은 말이 무슨 뜻인지 찾아보는 더굿모닝치과 백과사전. 치은·치조골·교합·지대주 등 치과 용어를 가나다 색인과 검색으로 찾고, 쉬운 설명과 관련 진료를 확인하세요.',
+  '/visiting':'해외·타지역에서 더굿모닝치과를 방문하기 전 예약, 이전 진료기록, 복용 약, 회복 일정과 귀국 후 관리 준비를 안내합니다. 항공권이나 숙소를 예약하기 전에 먼저 연락해 주세요.',
+  '/tour':'더굿모닝치과의 실제 공간 사진과 CT·구강스캐너·원내 기공소, 환자 상태 관찰 장비를 소개합니다. 오시기 전에 진료 공간과 장비를 미리 살펴보세요.',
+  '/contents':'더굿모닝치과의 원장 칼럼·설명 영상·건강정보·치과 백과사전·증상별 안내·자주 묻는 질문을 한곳에서 찾아보세요. 진료실에서 다 나누지 못한 궁금증을 원장의 설명으로 차근차근 알아볼 수 있습니다.',
   '/blog':'병원이 게시한 건강정보와 공식 네이버 블로그의 최신 글을 구분하여 안내합니다.',
   '/column':'더굿모닝치과의 공개 칼럼과 대표원장 칼럼 원문을 출처·주제별로 검색하세요. 진료 과정, 주의사항과 의료진의 설명을 읽어보세요.',
-  '/notice':'더굿모닝치과의 진료·내원 안내와 병원 소식을 확인하세요.',
-  '/symptom-checker':'불편한 증상에 맞는 진료 정보를 4단계 선택형 안내로 찾아보세요. 의료 진단이 아니며 응답은 서버에 저장하지 않습니다.',
-  '/cases':'치료사례의 환자 동의·비식별화·개인차 고지 기준을 안내합니다. 승인되지 않은 환자사진은 공개하지 않습니다.',
-  '/careers':'치과위생사·진료 지원·데스크·치과기공 관련 채용 문의 방법입니다. 모집 여부와 근무 조건은 병원에서 안내합니다.',
+  '/notice':'더굿모닝치과 병원 소식입니다. 진료시간 변경과 휴진 일정처럼 내원 전에 확인할 진료·내원 안내를 게시합니다.'+(c.branches[0]?' 문의 '+c.branches[0].phone+', '+c.branches[0].station.replace(/에서\s*/,' ')+'.':''),
+  '/symptom-checker':'어디가 불편하신지 4단계 선택형 안내로 고르면 증상에 맞는 진료 정보를 보여드립니다. 의료 진단이 아니며 응답은 서버에 저장하지 않습니다. 정확한 상태는 진료 후 안내합니다.',
+  '/cases':'더굿모닝치과 치료사례 안내. 치료사례의 환자 동의·비식별화·개인차 고지 기준을 안내합니다. 승인되지 않은 환자사진은 공개하지 않으며, 치료 결과는 개인마다 다를 수 있습니다.',
+  '/careers':'더굿모닝치과 채용 안내. 치과위생사·진료 지원·데스크·치과기공 관련 채용 문의 방법과 온라인 지원서를 안내합니다. 모집 여부와 근무 조건은 병원에서 안내합니다.',
   '/privacy':'사이트 정보 입력, 관리자 보안 세션, 방문 통계 도구(Google Analytics 4·Microsoft Clarity) 및 외부 서비스에 관한 개인정보처리방침입니다.',
-  '/terms':'홈페이지 의료정보의 이용 범위, 진료 예약, 저작권과 콘텐츠 이용 안내입니다.'
+  '/terms':'더굿모닝치과 홈페이지 이용 안내입니다. 홈페이지 의료정보의 이용 범위, 예약 및 진료시간 안내, 저작권과 콘텐츠 이용 기준을 확인하세요. 의료정보는 개인의 진단을 대신하지 않습니다.'
  }
  const text=override||(treatment?`${treatment.name}: ${treatment.description} 치료 과정·주의사항·자주 묻는 질문과 관련 의료진을 확인하세요.`:doctor?`${doctor.name} 원장 · ${doctor.role}. ${doctor.bio.slice(0,2).join(' · ')}. 전체 약력과 진료 분야를 확인하세요.`:descriptions[path]||title)
- return snippet(text)
+ return snippet(text,155)
 }
-// Region/locality are read from the published street address itself; no unverified postal code. Coordinates: Naver Place values in branchGeo only.
+// Region/locality are read from the published street address itself. Postal code and coordinates: Naver Place values only (branchPostal, branchGeo).
 const addressParts=(a:string)=>{const m=/^(서울특별시)\s+(\S+구)\s/.exec(a);return m?{addressRegion:m[1],addressLocality:m[2]}:{}}
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
-export function clinicSchemas(c:Content,origin:string){
+// services=true(홈): 진료 분야 묶음별 진료명 목록(화면 메뉴와 같은 이름·주소)을 hasOfferCatalog 로 덧붙인다. 다른 페이지는 medicalSpecialty 만.
+export function clinicSchemas(c:Content,origin:string,services=false){
  const org=origin+'/#organization'
  return [
   {'@context':'https://schema.org','@type':'MedicalOrganization','@id':org,name:'더굿모닝치과의원',legalName:'더굿모닝치과의원',alternateName:['더굿모닝치과','더굿모닝치과의원 청량리','THE GOOD MORNING DENTAL'],taxID:'204-96-61655',foundingDate:'1990',url:origin+'/',logo:origin+'/static/images/logo-mark.png',sameAs:c.channels.filter(x=>x.enabled).map(x=>x.url),location:c.branches.map(b=>({'@id':origin+'/#'+b.id}))},
-  ...c.branches.map(b=>({'@context':'https://schema.org','@type':['Dentist','LocalBusiness'],'@id':origin+'/#'+b.id,name:'더굿모닝치과의원',alternateName:[b.name,'더굿모닝치과의원 청량리'],url:origin+'/directions',telephone:b.phone,image:origin+'/static/images/hero.webp',parentOrganization:{'@id':org},address:{'@type':'PostalAddress',streetAddress:b.address,...addressParts(b.address),addressCountry:'KR'},...(branchGeo[b.id]?{geo:{'@type':'GeoCoordinates',...branchGeo[b.id]}}:{}),hasMap:branchPlaceUrl(b),sameAs:[branchPlaceUrl(b),b.booking,b.kakao,...c.channels.filter(x=>x.enabled&&x.branch===b.id).map(x=>x.url)].filter(Boolean),openingHoursSpecification:b.schedule.flatMap((s,i)=>s.split(',').filter(Boolean).map(period=>{const [opens,closes]=period.split('-');return {'@type':'OpeningHoursSpecification',dayOfWeek:'https://schema.org/'+days[i],opens,closes}})),...(b.exceptions.length?{specialOpeningHoursSpecification:b.exceptions.flatMap(e=>(e.hours||'00:00-00:00').split(',').map(period=>{const [opens,closes]=period.split('-');return {'@type':'OpeningHoursSpecification',validFrom:e.date,validThrough:e.date,opens,closes}}))}:{})})),
+  ...c.branches.map(b=>({'@context':'https://schema.org','@type':['Dentist','LocalBusiness'],'@id':origin+'/#'+b.id,name:'더굿모닝치과의원',alternateName:[b.name,'더굿모닝치과의원 청량리'],url:origin+'/directions',telephone:b.phone,image:origin+'/static/images/hero.webp',parentOrganization:{'@id':org},address:{'@type':'PostalAddress',streetAddress:b.address,...addressParts(b.address),...(branchPostal[b.id]&&b.address.includes(branchPostal[b.id].match)?{postalCode:branchPostal[b.id].postalCode}:{}),addressCountry:'KR'},medicalSpecialty:'https://schema.org/Dentistry',...(services&&c.treatments.length?{hasOfferCatalog:{'@type':'OfferCatalog',name:'진료 안내',url:origin+'/treatments',itemListElement:treatmentGroups.map((g,n)=>({'@type':'OfferCatalog',name:g,itemListElement:c.treatments.filter(t=>t.group===n).map(t=>({'@type':'Offer',itemOffered:{'@type':'Service',name:t.name,url:origin+'/treatments/'+t.slug}}))})).filter(g=>g.itemListElement.length)}}:{}),...(branchGeo[b.id]?{geo:{'@type':'GeoCoordinates',...branchGeo[b.id]}}:{}),hasMap:branchPlaceUrl(b),sameAs:[branchPlaceUrl(b),b.booking,b.kakao,...c.channels.filter(x=>x.enabled&&x.branch===b.id).map(x=>x.url)].filter(Boolean),openingHoursSpecification:b.schedule.flatMap((s,i)=>s.split(',').filter(Boolean).map(period=>{const [opens,closes]=period.split('-');return {'@type':'OpeningHoursSpecification',dayOfWeek:'https://schema.org/'+days[i],opens,closes}})),...(b.exceptions.length?{specialOpeningHoursSpecification:b.exceptions.flatMap(e=>(e.hours||'00:00-00:00').split(',').map(period=>{const [opens,closes]=period.split('-');return {'@type':'OpeningHoursSpecification',validFrom:e.date,validThrough:e.date,opens,closes}}))}:{})})),
   {'@context':'https://schema.org','@type':'WebSite','@id':origin+'/#website',name:'더굿모닝치과',alternateName:['더굿모닝치과의원','THE GOOD MORNING DENTAL'],url:origin+'/',inLanguage:'ko-KR',publisher:{'@id':org}}
  ]
 }
@@ -68,7 +69,7 @@ export const HOME_SPEAKABLE=['#hero-section h1','#hero-section .hero-copy > p']
 export const feeEffectiveDate=(c:Content)=>c.operations.filter(o=>o.category==='pricing'&&o.verified&&/^\d{4}-\d{2}-\d{2}$/.test(o.effectiveDate||'')).map(o=>o.effectiveDate).sort().pop()||''
 export function pageSchemas(c:Content,origin:string,path:string,title:string,description:string,extra:object[]){
  const url=origin+path,topic=topicByPath(path.split('?')[0]),medical=path.startsWith('/treatments/')||!!topic,doctorPath=c.doctors.some(d=>path==='/doctors/'+d.slug),feeDate=feeEffectiveDate(c)
- return [...clinicSchemas(c,origin),{'@context':'https://schema.org','@type':medical?'MedicalWebPage':'WebPage','@id':url+'#webpage',url,name:title,description,inLanguage:'ko-KR',isPartOf:{'@id':origin+'/#website'},publisher:{'@id':origin+'/#organization'},...(medical?{about:{'@type':'MedicalProcedure',name:c.treatments.find(t=>path.endsWith('/'+t.slug))?.name}}:{}),...(path==='/'?{speakable:{'@type':'SpeakableSpecification',cssSelector:HOME_SPEAKABLE}}:{}),...(doctorPath?{mainEntity:{'@id':url+'#physician'}}:{}),...(path==='/pricing'&&feeDate?{dateModified:feeDate,lastReviewed:feeDate}:{}),...(path.startsWith('/area/')?{about:{'@id':origin+'/#'+(c.branches[0]?.id||'cheongnyangni')},mainEntity:{'@id':origin+'/#'+(c.branches[0]?.id||'cheongnyangni')}}:{}),...(topic?{image:{'@type':'ImageObject',url:origin+topic.image.og,width:OG_SIZE.width,height:OG_SIZE.height,caption:topic.image.alt},primaryImageOfPage:{'@type':'ImageObject',url:origin+topic.image.og},dateModified:topic.updated,specialty:'https://schema.org/Dentistry',relatedLink:topic.treatments.map(s=>origin+'/treatments/'+s)}:{})},
+ return [...clinicSchemas(c,origin,path==='/'),{'@context':'https://schema.org','@type':medical?'MedicalWebPage':'WebPage','@id':url+'#webpage',url,name:title,description,inLanguage:'ko-KR',isPartOf:{'@id':origin+'/#website'},publisher:{'@id':origin+'/#organization'},...(medical?{about:{'@type':'MedicalProcedure',name:c.treatments.find(t=>path.endsWith('/'+t.slug))?.name}}:{}),...(path==='/'?{speakable:{'@type':'SpeakableSpecification',cssSelector:HOME_SPEAKABLE}}:{}),...(doctorPath?{mainEntity:{'@id':url+'#physician'}}:{}),...(path==='/pricing'&&feeDate?{dateModified:feeDate,lastReviewed:feeDate}:{}),...(path.startsWith('/area/')?{about:{'@id':origin+'/#'+(c.branches[0]?.id||'cheongnyangni')},mainEntity:{'@id':origin+'/#'+(c.branches[0]?.id||'cheongnyangni')}}:{}),...(topic?{image:{'@type':'ImageObject',url:origin+topic.image.og,width:OG_SIZE.width,height:OG_SIZE.height,caption:topic.image.alt},primaryImageOfPage:{'@type':'ImageObject',url:origin+topic.image.og},dateModified:topic.updated,specialty:'https://schema.org/Dentistry',relatedLink:topic.treatments.map(s=>origin+'/treatments/'+s)}:{})},
  {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:breadcrumbs(path.split('?')[0],title).map((b,i,a)=>({'@type':'ListItem',position:i+1,name:b.name,item:i===a.length-1?url:origin+b.path}))},...extra]
 }
 // Fee rows quoted in the footer summary and llms.txt: the same six published items, in table order.

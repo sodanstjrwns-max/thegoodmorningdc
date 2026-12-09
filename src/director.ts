@@ -77,7 +77,7 @@ for(const pair of [
  ['지역 안내','Local guides'],
  ['제기동역 2번 출구 85m ·','85 m from Jegi-dong Station Exit 2 ·'],
  ['청량리 치과 · 더굿모닝치과','Cheongnyangni Dentist · The Good Morning Dental'],
- ['청량리 치과 | 더굿모닝치과 — 제기동역 수면치료·임플란트','Cheongnyangni Dentist · Sedation & Implants | THE GOOD MORNING DENTAL'],
+ ['청량리 치과 | 더굿모닝치과 — 제기동역 수면치료·임플란트','Cheongnyangni Dentist · Sedation & Implants | GOOD MORNING DENTAL'],
  ['청량리 치과 더굿모닝치과의원. 1호선 제기동역 2번 출구 85m(동대문구 왕산로 123, 2층), 일요일 10–14시 진료. 1990년부터 2대째, 수면치료·임플란트 재수술·앞니 치료·장애인 진료. 02-969-3776','The Good Morning Dental Clinic near Cheongnyangni: 85 m from Line 1 Jegi-dong Station Exit 2 (2F, 123 Wangsan-ro, Dongdaemun-gu), open Sundays 10:00–14:00. Two generations since 1990: sedation, implant revision, front-tooth care and care for patients with disabilities. +82-2-969-3776'],
  ['청량리 치과 더굿모닝치과의원. 1호선 제기동역 2번 출구 85m(동대문구 왕산로 123, 2층), 일요일 10–14시 진료. 1990년부터 2대째, 수면치료·임플란트 재수술·앞니 치료·장애인…','The Good Morning Dental Clinic near Cheongnyangni: 85 m from Line 1 Jegi-dong Station Exit 2, open Sundays. Two generations since 1990: sedation, implant revision, front-tooth care and care for patients with disabilities.'],
  ['청량리·제기동 지역과 관련된 최근 글만 표시합니다. 전체 글은 공식 블로그에서 확인하실 수 있습니다.','Only recent posts related to the Cheongnyangni and Jegi-dong area are shown. All posts are available on the official blog.']

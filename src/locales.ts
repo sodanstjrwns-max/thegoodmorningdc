@@ -55,6 +55,6 @@ export function localizeHTML(html:string,locale:Locale,path:string,origin:string
   }).join('')
  }).join('')
  if(locale==='en'&&path==='/')output=output.replace(/<h1\b[\s\S]*?<\/h1>/,'<h1 aria-label="A dental clinic that listens once more."><span class="hero-title-line hero-title-intro"><span>A dental clinic that</span></span><span class="hero-title-line hero-title-main"><span><em>listens once more.</em></span></span></h1>')
- output=output.replace(/(<meta (?:name="(?:description|twitter:description)"|property="og:description") content=")([^"]*)(")/g,(_m,a,v,b)=>a+esc(snippet(decode(v),180))+b)
+ output=output.replace(/(<meta (?:name="(?:description|twitter:description)"|property="og:description") content=")([^"]*)(")/g,(_m,a,v,b)=>a+esc(snippet(decode(v),155))+b)
  return output.replace('<html lang="ko">',`<html lang="${locale==='zh'?'zh-Hans':locale}" data-locale="${locale}">`).replace(/<nav class="locale-switch"[\s\S]*?<\/nav>/,languageSwitch(path,locale)).replace(/<link rel="canonical" href="[^"]*">/,`<link rel="canonical" href="${esc(localizedUrl)}">`).replace(/<meta property="og:url" content="[^"]*">/,`<meta property="og:url" content="${esc(localizedUrl)}">`).replace(/<meta property="og:locale" content="[^"]*">/,`<meta property="og:locale" content="${{en:'en_US',ja:'ja_JP',zh:'zh_CN'}[locale]}">`).replace(/(<main\b[^>]*id="main"[^>]*>)/,`$1<aside class="translation-notice wrap">${notices[locale]}</aside>`).replace('</body>',`<script src="/static/locale.js?v=request-audit-28" defer></script></body>`)
 }

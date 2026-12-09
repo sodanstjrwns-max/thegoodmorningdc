@@ -45,7 +45,18 @@ app.use('*',async(c,next)=>{const u=new URL(c.req.url),p=u.pathname;if(p!=='/blo
   // 2026-12-06 네이버 서치어드바이저: 인블로그 본문 이미지 중 alt 속성이 아예 없는 것 → 글 제목(og:title)을 기본 alt 로.
   const HR=(globalThis as any).HTMLRewriter;if(!HR||!(res.headers.get('content-type')||'').includes('text/html'))return res
   let postTitle='';const fallbackAlt='더굿모닝치과 칼럼 이미지'
-  return new HR().on('meta[property="og:title"]',{element(e:any){if(!postTitle)postTitle=(e.getAttribute('content')||'').replace(/\s*[|｜-]\s*더굿모닝.*$/,'').trim()}}).on('img:not([alt])',{element(e:any){e.setAttribute('alt',postTitle||fallbackAlt)}}).transform(res)})
+  // 2026-12-09 구조 점검: 인블로그 응답에는 BreadcrumbList 가 없다 → 홈 > 건강정보 칼럼(메뉴 이름) > 글 제목을 </body> 앞에 덧붙인다.
+  // 인블로그가 직접 넣기 시작하면(응답 JSON-LD 에 BreadcrumbList 가 보이면) 넣지 않는다. 화면에는 아무것도 그리지 않는다.
+  // 목록(/blog) 설명이 70자에 못 미치면 병원이 공개한 사실(대표원장 칼럼·역 출구)만 이어 붙인다. 인블로그 설정에서 설명을 길게 고치면 그대로 둔다.
+  const isList=sub==='/',site='https://'+BLOG_HOST;let ld='',hasCrumb=false
+  const crumb=()=>JSON.stringify({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'홈',item:site+'/'},{'@type':'ListItem',position:2,name:'건강정보 칼럼',item:site+'/blog'},...(isList?[]:[{'@type':'ListItem',position:3,name:postTitle||'칼럼',item:site+p}])]}).replace(/</g,'\\u003c')
+  const listDescTail='강도욱 대표원장이 임플란트·수면치료 등 진료실에서 자주 받는 질문을 글로 설명합니다. 1호선 제기동역 2번 출구 85m.'
+  const fillDesc={element(e:any){const v=(e.getAttribute('content')||'').trim();if(isList&&v&&v.length<70)e.setAttribute('content',v+' '+listDescTail)}}
+  return new HR().on('meta[property="og:title"]',{element(e:any){if(!postTitle)postTitle=(e.getAttribute('content')||'').replace(/\s*[|｜-]\s*더굿모닝.*$/,'').trim()}}).on('img:not([alt])',{element(e:any){e.setAttribute('alt',postTitle||fallbackAlt)}})
+   .on('meta[name="description"]',fillDesc).on('meta[property="og:description"]',fillDesc).on('meta[name="twitter:description"]',fillDesc)
+   .on('script[type="application/ld+json"]',{text(t:any){ld+=t.text;if(t.lastInTextNode){if(ld.includes('BreadcrumbList'))hasCrumb=true;ld=''}}})
+   .on('body',{element(e:any){if(res.status!==200)return;e.onEndTag((end:any)=>{if(!hasCrumb)end.before('<script type="application/ld+json">'+crumb()+'</script>',{html:true})})}})
+   .transform(res)})
 // 옛 홈페이지(그누보드 원페이지) 주소 → 새 페이지 1:1 (2026-10-31)
 const LEGACY:Record<string,string>={'/index.php':'/','/price.pdf':'/pricing','/site.webmanifest':'/'}
 app.use('*',async(c,next)=>{const p=new URL(c.req.url).pathname;if(['GET','HEAD'].includes(c.req.method)){if(LEGACY[p])return c.redirect(LEGACY[p],301);if(p.startsWith('/bbs/'))return c.redirect('/',301)}await next()})

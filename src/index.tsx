@@ -85,8 +85,9 @@ app.use('/static/*',serveStatic({root:'./public'}))
 app.use('/api/*',bodyLimit({maxSize:5*1024*1024,onError:c=>c.json({error:'요청 크기가 너무 큽니다. 최대 5MB까지 허용됩니다.'},413)}))
 app.use('/api/admin/*',async(c,next)=>{c.header('Cache-Control','no-store');if(!['GET','HEAD'].includes(c.req.method)){const origin=c.req.header('Origin');if(origin!==new URL(c.req.url).origin)return c.json({error:'허용되지 않은 요청입니다.'},403)}await next();if(!['GET','HEAD'].includes(c.req.method)&&c.res.status<400&&launchIndexable(c.env.PUBLIC_SITE_URL,c.req.url))c.executionCtx.waitUntil(purgeEdge(siteOrigin(c.env.PUBLIC_SITE_URL,c.req.url)))})
 app.use('*',async(c,next)=>{await next();if(!launchIndexable(c.env.PUBLIC_SITE_URL,c.req.url)||privatePath(new URL(c.req.url).pathname)||c.res.status>=400)c.header('X-Robots-Tag','noindex, nofollow')})
-app.use('*',async(c,next)=>{const u=new URL(c.req.url);if(c.req.method==='GET'&&!/^\/(api|admin)(?:\/|$)/.test(u.pathname)&&u.searchParams.has('branch')){u.searchParams.delete('branch');return c.redirect(u.pathname+u.search+u.hash,301)}await next()})
-app.use('*',async(c,next)=>{const p=new URL(c.req.url).pathname;if(p.length>1&&p.endsWith('/'))return c.redirect(p.slice(0,-1)+new URL(c.req.url).search,301);await next()})
+app.use('*',async(c,next)=>{const u=new URL(c.req.url);if(c.req.method==='GET'&&!/^\/(api|admin)(?:\/|$)/.test(u.pathname)&&u.searchParams.has('branch')){u.searchParams.delete('branch');return c.redirect(u.pathname.replace(/^\/+/,'/')+u.search+u.hash,301)}await next()})
+// 앞의 // 도 하나로 — 그대로 두면 //다른주소/ 가 다른 사이트로 나간다
+app.use('*',async(c,next)=>{const p=new URL(c.req.url).pathname;if(p.length>1&&p.endsWith('/'))return c.redirect('/'+p.replace(/^\/+|\/+$/g,'')+new URL(c.req.url).search,301);await next()})
 // Public operator guide: independent of CMS/DB, permanently search-excluded.
 // Keep it outside patient navigation, sitemaps and locale rewriting.
 app.get('/handover',c=>{const u=new URL(c.req.url),deliveryOrigin=u.origin===productionOrigin(c.env.PUBLIC_SITE_URL)||['localhost','127.0.0.1'].includes(u.hostname);c.header('X-Robots-Tag','noindex, nofollow, noarchive, nosnippet');c.header('Cache-Control','private, no-store, max-age=0');c.header('Referrer-Policy','no-referrer');return c.html(handoverPage({deliveryOrigin,password:c.env.ADMIN_PASSWORD}))})

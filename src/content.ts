@@ -1,6 +1,7 @@
 import * as source from './data'
 import {readWithRetry as readQuery} from './reliability'
 import {markdown,imagePath} from './markdown'
+import {treatmentMedia} from './case-media-data'
 
 export const nativeSections = ['hero-section','care-priorities','director-story','opening-films','sedation-story','inclusive-care','trust','philosophy','question-story','why-goodmorning','treatments','preservation-assembly','revision-story','physician-deck','clinic-space-story','language-reveal','journal','visit-story','visit','implant-scroll-story','patient-reviews','cheongnyangni-guide']
 export const officialSource = 'https://thegoodmorningdental.com/'
@@ -30,6 +31,72 @@ const schedules = [
 ]
 export const baseBranches = source.branches.map((b,i)=>({...b,booking:'https://booking.naver.com/booking/13/bizes/'+'1019716',kakao:'https://pf.kakao.com/'+'_npxibG',parking:'주차 위치와 지원 조건은 예약 시 병원에 확인해 주세요.',accessibility:'휠체어 이동·엘리베이터·진료실 진입 가능 여부를 내원 전에 병원에 확인해 주세요.',schedule:schedules[i],exceptions:[] as {date:string;hours:string;note:string}[]}))
 export const baseDoctors = source.doctors.map((d,i)=>({...d,copySource:i===0?'원장 제공 원문':'진료 분야를 설명하는 홈페이지 소개 문구 · 원장 직접 인용 아님',doubleBoard:i<2,schedule:'진료 요일은 예약 시 확인해 주세요.'}))
+// 2026-12-21 원장 PDF 요청: 진료 페이지의 치료 전후 사례 카드·관련 영상·글 사진 묶음, 의료진 페이지의 소개 영상·설명 영상·글 묶음을
+// 관리자에서 편집한다. 저장값에 칸이 없으면(undefined) 지금 코드 기본값(case-media-data·고정 영상 목록)을 그대로 쓰고,
+// 빈 목록([])이면 원장이 전부 지운 것으로 본다. 그래서 아무것도 바꾸지 않으면 공개 화면은 이전과 같다.
+export type CaseLink={url:string;title:string;date:string;image:string}
+export type VideoLink={youtube:string;title:string}
+export type TreatmentBlock={place:string;title:string;body:string;image:string;imageAlt:string}
+export type DoctorVideo={youtube:string;title:string;category:string}
+export type DoctorBlock={title:string;body:string;image:string;imageAlt:string}
+export type IntroVideo={title:string;youtube:string;file:string;poster:string}
+export const blockPlaces=['explanation','process','faq']
+export const mediaLimits={cases:60,videos:30,blocks:20,title:200,body:6000,alt:300}
+// 「병원 제공 원장 설명 영상」 기본 목록(원장이 편집하기 전). 순서는 설명 영상(video) 순서를 따른다.
+export const doctorExplainerIds:Record<string,string[]>={'kang-dowook':['59WYhK9pWe0','xW7k824_a_o','DQdEDnEaN4c','Ljh4gLCFs6Y']}
+const legacyCaseImages=new Set(Object.values(treatmentMedia).flatMap(m=>m.cases.map(c=>c.img)))
+export const mediaImagePattern=/^\/media\/[a-f0-9-]+\.(?:png|jpg|webp)$/
+export const mediaVideoPattern=/^\/media\/video\/[a-f0-9-]+\.mp4$/
+export const caseImageSrc=(image:string)=>image.startsWith('/media/')?image:'/static/images/cases/'+image+'.webp'
+const youtubeHosts=['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be','www.youtube-nocookie.com','youtube-nocookie.com']
+// 일반(watch?v=)·쇼츠(/shorts/)·youtu.be·embed·live 주소 또는 11자리 ID → 영상 ID. 그 밖은 null.
+export function youtubeId(input:unknown):string|null{
+ const raw=typeof input==='string'?input.trim():'';if(/^[\w-]{11}$/.test(raw))return raw
+ let u:URL;try{u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw)}catch{return null}
+ if(!['https:','http:'].includes(u.protocol)||u.username||u.password||!youtubeHosts.includes(u.hostname.toLowerCase()))return null
+ const id=u.hostname.toLowerCase()==='youtu.be'?u.pathname.slice(1).split('/')[0]:u.pathname==='/watch'?u.searchParams.get('v')||'':(/^\/(?:shorts|embed|live|v)\/([^/]+)/.exec(u.pathname)||[])[1]||''
+ return /^[\w-]{11}$/.test(id)?id:null
+}
+export const youtubeWatch=(id:string)=>'https://www.youtube.com/watch?v='+id
+// 인블로그 글 주소 → https://thegoodmorningdc.kr/blog/… (원래 주소 tgm-dental.inblog.io·www 도 바꿔 준다). 아니면 ''.
+export function inblogUrl(input:unknown):string{
+ const raw=typeof input==='string'?input.trim():'';let u:URL;try{u=new URL(raw)}catch{return ''}
+ if(u.username||u.password||u.port||!['https:','http:'].includes(u.protocol))return ''
+ const host=u.hostname.toLowerCase(),path=host==='tgm-dental.inblog.io'?'/blog'+(u.pathname==='/'?'':u.pathname):u.pathname
+ if(!['thegoodmorningdc.kr','www.thegoodmorningdc.kr','tgm-dental.inblog.io'].includes(host)||!/^\/blog\/[^/?#\s]+/.test(path))return ''
+ return 'https://thegoodmorningdc.kr'+path
+}
+export const emptyIntroVideo=():IntroVideo=>({title:'',youtube:'',file:'',poster:''})
+const cleanText=(x:unknown)=>typeof x==='string'?x.trim():x
+export function withTreatmentExtras<T extends {slug:string}>(t:T):T&{cases:CaseLink[];videos:VideoLink[];blocks:TreatmentBlock[]}{
+ const m=treatmentMedia[t.slug],x=t as any
+ return {...t,
+  cases:Array.isArray(x.cases)?x.cases:(m?.cases||[]).map(c=>({url:c.url,title:c.title,date:c.date,image:c.img})),
+  videos:Array.isArray(x.videos)?x.videos:(m?.videos||[]).map(v=>({youtube:youtubeWatch(v.id),title:v.title})),
+  blocks:Array.isArray(x.blocks)?x.blocks:[]}
+}
+export function withDoctorExtras<T extends {slug:string}>(d:T,videos:{id:string;title:string;category:string}[]):T&{introVideo:IntroVideo;videos:DoctorVideo[];blocks:DoctorBlock[]}{
+ const x=d as any,ids=doctorExplainerIds[d.slug]||[]
+ return {...d,
+  introVideo:x.introVideo&&typeof x.introVideo==='object'&&!Array.isArray(x.introVideo)?x.introVideo:emptyIntroVideo(),
+  videos:Array.isArray(x.videos)?x.videos:videos.filter(v=>ids.includes(v.id)).map(v=>({youtube:youtubeWatch(v.id),title:v.title,category:v.category})),
+  blocks:Array.isArray(x.blocks)?x.blocks:[]}
+}
+// 편집기·저장·미리보기용: 빠진 칸을 채우고, 붙여 넣은 주소를 표준 모양으로 바꾼다(검증은 validate).
+export function normalizeEntry(kind:string,value:any,videos?:{id:string;title:string;category:string}[]){
+ if(!value||typeof value!=='object'||Array.isArray(value))return value
+ if(kind==='treatment'){
+  const v=withTreatmentExtras(value)
+  return {...v,cases:Array.isArray(v.cases)?v.cases.map((c:any)=>c&&typeof c==='object'&&!Array.isArray(c)?{...c,url:inblogUrl(c.url)||cleanText(c.url),title:cleanText(c.title),date:cleanText(c.date),image:cleanText(c.image)}:c):v.cases,
+   videos:Array.isArray(v.videos)?v.videos.map((x:any)=>x&&typeof x==='object'&&!Array.isArray(x)?{...x,youtube:cleanText(x.youtube),title:cleanText(x.title)}:x):v.videos}
+ }
+ if(kind==='doctor'){
+  const v=withDoctorExtras(value,videos||[...defaults.video].sort((a,b)=>a.order-b.order))
+  return {...v,videos:Array.isArray(v.videos)?v.videos.map((x:any)=>x&&typeof x==='object'&&!Array.isArray(x)?{...x,youtube:cleanText(x.youtube),title:cleanText(x.title)}:x):v.videos,
+   introVideo:v.introVideo&&typeof v.introVideo==='object'&&!Array.isArray(v.introVideo)?{...v.introVideo,youtube:cleanText(v.introVideo.youtube)}:v.introVideo}
+ }
+ return normalizeEditorial(kind,value)
+}
 export const defaults = {
  treatment:source.treatments,
  doctor:baseDoctors,
@@ -57,8 +124,8 @@ const caseFields={beforeAlt:'',afterAlt:'',duration:'',visits:''}
 const editorialFields={featured:false,summary:'',seoTitle:'',seoDescription:'',author:'',coverImage:'',coverAlt:'',faq:[],references:[],publishedAt:'',modifiedAt:''}
 export const normalizeEditorial=(kind:string,value:any)=>['column','showcase'].includes(kind)?{...editorialFields,...(kind==='showcase'?caseFields:{}),...value}:value
 export const templates:Record<Kind,any>={
- treatment:{slug:'',name:'',group:0,tag:'',description:'',symptoms:[''],details:[''],steps:[''],risk:'',doctor:'kang-dowook',faq:[['','']],sections:[{title:'',paragraphs:['']}],strengths:[''],related:[''],sourceLines:''},
- doctor:{slug:'',name:'',role:'',image:'portrait-0',label:'MEDICAL TEAM',text:'',bio:[''],areas:[''],copySource:'홈페이지 소개 문구 · 원장 직접 인용 아님',doubleBoard:false,schedule:'진료 요일 확인 필요'},
+ treatment:{slug:'',name:'',group:0,tag:'',description:'',symptoms:[''],details:[''],steps:[''],risk:'',doctor:'kang-dowook',faq:[['','']],sections:[{title:'',paragraphs:['']}],strengths:[''],related:[''],sourceLines:'',cases:[],videos:[],blocks:[]},
+ doctor:{slug:'',name:'',role:'',image:'portrait-0',label:'MEDICAL TEAM',text:'',bio:[''],areas:[''],copySource:'홈페이지 소개 문구 · 원장 직접 인용 아님',doubleBoard:false,schedule:'진료 요일 확인 필요',introVideo:{title:'',youtube:'',file:'',poster:''},videos:[],blocks:[]},
  video:{key:'',id:'',title:'',category:'',image:'',order:10},
  faq:{key:'',question:'',answer:'',order:10},
  section:{key:'',title:'',body:'',enabled:true,order:10},
@@ -73,8 +140,8 @@ export type Shape = 'text'|'number'|'boolean'|{[key:string]:Shape}|[Shape]
 const T:Shape='text', N:Shape='number', B:Shape='boolean'
 const editorialShape={featured:B,summary:T,seoTitle:T,seoDescription:T,author:T,coverImage:T,coverAlt:T,faq:[[T]] as Shape,references:[{label:T,url:T}] as Shape,publishedAt:T,modifiedAt:T}
 export const shapes:Record<Kind,Shape>={
- treatment:{slug:T,name:T,group:N,tag:T,description:T,symptoms:[T],details:[T],steps:[T],risk:T,doctor:T,faq:[[T]],sections:[{title:T,paragraphs:[T]}],strengths:[T],related:[T],sourceLines:T},
- doctor:{slug:T,name:T,role:T,image:T,label:T,text:T,bio:[T],areas:[T],copySource:T,doubleBoard:B,schedule:T},
+ treatment:{slug:T,name:T,group:N,tag:T,description:T,symptoms:[T],details:[T],steps:[T],risk:T,doctor:T,faq:[[T]],sections:[{title:T,paragraphs:[T]}],strengths:[T],related:[T],sourceLines:T,cases:[{url:T,title:T,date:T,image:T}],videos:[{youtube:T,title:T}],blocks:[{place:T,title:T,body:T,image:T,imageAlt:T}]},
+ doctor:{slug:T,name:T,role:T,image:T,label:T,text:T,bio:[T],areas:[T],copySource:T,doubleBoard:B,schedule:T,introVideo:{title:T,youtube:T,file:T,poster:T},videos:[{youtube:T,title:T,category:T}],blocks:[{title:T,body:T,image:T,imageAlt:T}]},
  video:{key:T,id:T,title:T,category:T,image:T,order:N},faq:{key:T,question:T,answer:T,order:N},section:{key:T,title:T,body:T,enabled:B,order:N},
  branch:{id:T,name:T,phone:T,address:T,station:T,hours:[[T]],note:T,booking:T,kakao:T,parking:T,accessibility:T,schedule:[T],exceptions:[{date:T,hours:T,note:T}]},
  channel:{key:T,title:T,branch:T,type:T,url:T,feedId:T,source:T,enabled:B},site:{key:T,story:[T],promises:[{title:T,text:T}]},
@@ -93,6 +160,42 @@ function shapeCheck(value:any,shape:Shape,path='본문'):void{
  if(!value||Array.isArray(value)||typeof value!=='object'||Object.keys(value).some(k=>!Object.hasOwn(shape,k)))throw Error(path+': 허용되지 않은 필드입니다.')
  for(const [key,s] of Object.entries(shape))shapeCheck(value[key],s,path+'.'+key)
 }
+// 진료·의료진 페이지의 사례 카드·영상·글 묶음 검증(2026-12-21). 저장 HTML 은 화면에서 esc 로만 넣는다.
+function validateMedia(kind:'treatment'|'doctor',v:any){
+ const L=mediaLimits,len=(s:string,max:number,label:string)=>{if(s.length>max)throw Error(label+' '+max+'자 이내로 입력하세요.')}
+ if(/[-]/.test(JSON.stringify(v)))throw Error('입력할 수 없는 특수 문자가 들어 있습니다. 글을 다시 붙여 넣어 주세요.')
+ const block=(b:any,label:string)=>{
+  if(!b.title.trim()&&!b.body.trim())throw Error(label+': 제목이나 본문을 입력하세요.')
+  len(b.title,L.title,label+' 제목은');len(b.body,L.body,label+' 본문은');len(b.imageAlt,L.alt,label+' 사진 설명은')
+  if(b.image&&!mediaImagePattern.test(b.image))throw Error(label+': 사진은 「사진 올리기」로 올린 파일만 쓸 수 있습니다.')
+ }
+ if(v.videos.length>L.videos)throw Error('영상은 '+L.videos+'개까지 넣을 수 있습니다.')
+ v.videos.forEach((x:any,i:number)=>{const label='영상 '+(i+1);if(!youtubeId(x.youtube))throw Error(label+': YouTube 주소(일반·쇼츠·youtu.be)를 확인하세요.');if(!x.title.trim())throw Error(label+': 제목을 입력하세요.');len(x.title,L.title,label+' 제목은');if(x.category!==undefined)len(x.category,40,label+' 분류는')})
+ if(v.blocks.length>L.blocks)throw Error('글·사진 묶음은 '+L.blocks+'개까지 넣을 수 있습니다.')
+ if(kind==='treatment'){
+  if(v.cases.length>L.cases)throw Error('치료 전후 사례 카드는 '+L.cases+'개까지 넣을 수 있습니다.')
+  v.cases.forEach((c:any,i:number)=>{const label='사례 카드 '+(i+1)
+   if(inblogUrl(c.url)!==c.url)throw Error(label+': 인블로그 글 주소(https://thegoodmorningdc.kr/blog/…)를 넣어 주세요.')
+   if(!c.title.trim())throw Error(label+': 카드 제목을 입력하세요.');len(c.title,L.title,label+' 제목은')
+   if(!validDate(c.date))throw Error(label+': 날짜는 YYYY-MM-DD 형식입니다.')
+   if(!legacyCaseImages.has(c.image)&&!mediaImagePattern.test(c.image))throw Error(label+': 홈페이지용 썸네일 사진을 올려 주세요.')
+  })
+  v.blocks.forEach((b:any,i:number)=>{if(!blockPlaces.includes(b.place))throw Error('글·사진 묶음 '+(i+1)+': 넣을 위치를 고르세요.');block(b,'글·사진 묶음 '+(i+1))})
+ }else{
+  const iv=v.introVideo;len(iv.title,L.title,'소개 영상 제목은')
+  if(iv.youtube&&!youtubeId(iv.youtube))throw Error('소개 영상: YouTube 주소(일반·쇼츠·youtu.be)를 확인하세요.')
+  if(iv.file&&!mediaVideoPattern.test(iv.file))throw Error('소개 영상: 영상 파일은 「영상 파일 올리기」로 올린 것만 쓸 수 있습니다.')
+  if(iv.poster&&!mediaImagePattern.test(iv.poster))throw Error('소개 영상: 첫 화면 사진 경로를 확인하세요.')
+  if(iv.youtube&&iv.file)throw Error('소개 영상은 YouTube 주소와 영상 파일 중 하나만 넣어 주세요.')
+  v.blocks.forEach((b:any,i:number)=>block(b,'글 묶음 '+(i+1)))
+ }
+}
+// 공개 전 R2 에 실제 파일이 있는지 확인할 업로드 경로(사진·영상).
+export function mediaUploads(kind:string,v:any):string[]{
+ if(kind==='treatment')return [...(v.cases||[]).map((c:any)=>c.image),...(v.blocks||[]).map((b:any)=>b.image)].filter((x:string)=>typeof x==='string'&&x.startsWith('/media/'))
+ if(kind==='doctor')return [...(v.blocks||[]).map((b:any)=>b.image),v.introVideo?.file,v.introVideo?.poster].filter((x:string)=>typeof x==='string'&&x.startsWith('/media/'))
+ return []
+}
 export function validate(kind:Kind,key:string,value:any,publishing=false){
  if(!kinds.includes(kind)||!/^[-a-zA-Z0-9_]{1,75}$/.test(key))throw Error('콘텐츠 종류와 주소를 확인하세요.')
  if(['column','showcase'].includes(kind))Object.assign(value,normalizeEditorial(kind,value))
@@ -106,6 +209,7 @@ export function validate(kind:Kind,key:string,value:any,publishing=false){
   if(['sedation','natural-tooth'].includes(key)&&value.steps.length!==4)throw Error('메인 과정에 연결된 이 진료는 4단계를 유지해 주세요.')
  }
  if(kind==='doctor'&&(!value.name.trim()||!value.role.trim()||!value.bio.length))throw Error('이름·자격·약력이 필요합니다.')
+ if(kind==='treatment'||kind==='doctor')validateMedia(kind,value)
  if(kind==='video'&&(!/^[\w-]{11}$/.test(value.id)||!value.title.trim()))throw Error('YouTube 영상 ID 11자리와 제목이 필요합니다.')
  if(kind==='faq'&&(!value.question.trim()||!value.answer.trim()))throw Error('질문과 답변을 입력하세요.')
  if(kind==='section'&&key==='hero-section'&&(!value.enabled||value.order!==0||value.title!=='hero-section'||value.body!==''))throw Error('첫 화면 영상은 원본 구성·첫 번째 순서로 유지합니다. 다른 메인 섹션은 자유롭게 편집할 수 있습니다.')
@@ -168,6 +272,8 @@ export function validate(kind:Kind,key:string,value:any,publishing=false){
 export const promotionalFee=/할인|이벤트|특가|프로모션|무료|선착순|정가|원가|%|→|\b(?:sale|discount|event|free)\b/i
 export function normalizeFeeItems(value:any){if(Array.isArray(value?.items))value.items=value.items.map((i:any)=>i&&typeof i==='object'&&!Array.isArray(i)?{...i,hidden:i.hidden===true}:i);return value}
 export type Content = ReturnType<typeof assemble>
+export type TreatmentEntry=source.Treatment&{cases:CaseLink[];videos:VideoLink[];blocks:TreatmentBlock[]}
+export type DoctorEntry=typeof baseDoctors[number]&{introVideo:IntroVideo;videos:DoctorVideo[];blocks:DoctorBlock[]}
 // feePageEnabled=false (admin '수가 공개' OFF) removes public fee tables; hidden items never render publicly.
 export function assemble(rows:any[]=[],options:{feePageEnabled?:boolean}={}){const feePageEnabled=options.feePageEnabled!==false
  const sets:Record<string,any[]>=structuredClone(defaults)
@@ -177,8 +283,9 @@ export function assemble(rows:any[]=[],options:{feePageEnabled?:boolean}={}){con
  for(const kind of ['channel','operation','vacancy'])sets[kind]=sets[kind].filter(v=>!v.branch||['all','cheongnyangni'].includes(v.branch));
  sets.operation=sets.operation.filter(o=>o.category!=='pricing'||feePageEnabled).map(o=>o.category==='pricing'?{...o,items:(o.items||[]).filter((i:any)=>!i.hidden)}:o);
  const sort=(a:any[])=>a.sort((x,y)=>(x.order||0)-(y.order||0))
- const generalFaq=sort(sets.faq).map(x=>[x.question,x.answer] as [string,string]);const treatments=sets.treatment as source.Treatment[]
- return {treatments,doctors:sets.doctor as typeof baseDoctors,videos:sort(sets.video) as typeof defaults.video,branches:sets.branch as typeof baseBranches,generalFaq,allFaq:[...generalFaq,...treatments.flatMap(t=>t.faq)],sections:sort(sets.section) as typeof defaults.section,channels:sets.channel as typeof initialChannels,operations:sets.operation as Operation[],columns:sets.column as Column[],showcases:sets.showcase as Showcase[],vacancies:sets.vacancy as Vacancy[],missionStory:sets.site[0].story as string[],missionPromises:sets.site[0].promises as typeof source.missionPromises,feePageEnabled}
+ const sortedVideos=sort(sets.video) as typeof defaults.video;sets.treatment=sets.treatment.map(t=>withTreatmentExtras(t));sets.doctor=sets.doctor.map(d=>withDoctorExtras(d,sortedVideos))
+ const generalFaq=sort(sets.faq).map(x=>[x.question,x.answer] as [string,string]);const treatments=sets.treatment as TreatmentEntry[]
+ return {treatments,doctors:sets.doctor as DoctorEntry[],videos:sort(sets.video) as typeof defaults.video,branches:sets.branch as typeof baseBranches,generalFaq,allFaq:[...generalFaq,...treatments.flatMap(t=>t.faq)],sections:sort(sets.section) as typeof defaults.section,channels:sets.channel as typeof initialChannels,operations:sets.operation as Operation[],columns:sets.column as Column[],showcases:sets.showcase as Showcase[],vacancies:sets.vacancy as Vacancy[],missionStory:sets.site[0].story as string[],missionPromises:sets.site[0].promises as typeof source.missionPromises,feePageEnabled}
 }
 // Fee-page switch lives in operation_settings('fee_page'); unreadable/missing means ON (the published default).
 export async function feePageEnabled(db:any){try{const r=await db.prepare("SELECT value_json FROM operation_settings WHERE key='fee_page'").first();return r?JSON.parse(r.value_json).enabled!==false:true}catch{return true}}

@@ -481,3 +481,12 @@ img.clinician-portrait{object-fit:contain!important;object-position:center top!i
 .stx-note{font-size:12px;color:#5f655a;margin:10px 0 0;line-height:1.6}
 @media(min-width:640px){.stx-tables .stx-pages{grid-column:span 2}}
 @media(min-width:1100px){.stx-tables{grid-template-columns:repeat(4,1fr)}}
+/* 2026-12-21 원장이 관리자에서 붙이는 글·사진 묶음(.care-explanation 모양 그대로)과 의료진 소개 영상 */
+.care-block-figure{margin:18px 0 0}
+.care-block-figure img{height:auto;max-height:720px;object-fit:contain;background:#f3f4ee}
+.doctor-blocks .article-body{max-width:860px}
+.doctor-intro-player{max-width:880px}
+.doctor-intro-player .video-image{height:auto;aspect-ratio:16/9}
+.doctor-intro-player .video-image img{object-fit:cover;filter:none}
+.doctor-intro-player .play-circle{width:68px;height:68px;background:#f2d45e;color:#202b22;border:0}
+.doctor-intro-player video{display:block;width:100%;height:auto;max-height:78vh;background:#111}

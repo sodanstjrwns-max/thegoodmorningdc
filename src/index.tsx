@@ -8,6 +8,7 @@ import {createUI,heading,esc,icon} from './ui'
 import {createPages} from './pages'
 import { glossary } from './glossary'
 import {studio} from './studio'
+import {videoRoutes,serveVideo,VIDEO_PART} from './media-video'
 import {channelListing} from './channels'
 import {locales,localizeHTML,translate,localPath,type Locale} from './locales'
 import {publicRequests,adminRequests} from './requests'
@@ -60,6 +61,8 @@ app.use('*',async(c,next)=>{const u=new URL(c.req.url),p=u.pathname;if(p!=='/blo
 // 옛 홈페이지(그누보드 원페이지) 주소 → 새 페이지 1:1 (2026-10-31)
 const LEGACY:Record<string,string>={'/index.php':'/','/price.pdf':'/pricing','/site.webmanifest':'/'}
 app.use('*',async(c,next)=>{const p=new URL(c.req.url).pathname;if(['GET','HEAD'].includes(c.req.method)){if(LEGACY[p])return c.redirect(LEGACY[p],301);if(p.startsWith('/bbs/'))return c.redirect('/',301)}await next()})
+// 관리자 화면만: 영상 파일을 올리기 전에 브라우저 안에서 형식 확인·첫 화면 사진을 뽑으려면 blob: 영상이 필요하다(공개 화면 헤더는 그대로).
+app.use('/admin',async(c,next)=>{await next();const csp=c.res.headers.get('Content-Security-Policy');if(csp&&!csp.includes('media-src'))try{c.res.headers.set('Content-Security-Policy',csp+"; media-src 'self' blob:")}catch{}})
 app.use('*', secureHeaders({referrerPolicy:'strict-origin-when-cross-origin',xFrameOptions:'DENY',contentSecurityPolicy:{defaultSrc:["'self'"],scriptSrc:["'self'",...analyticsCsp.script,'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/'],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com'],imgSrc:["'self'",'data:','https://i.ytimg.com',...analyticsCsp.img],connectSrc:["'self'",...analyticsCsp.connect],frameSrc:["'self'",'https://www.youtube-nocookie.com','https://www.google.com'],objectSrc:["'none'"],baseUri:["'self'"],formAction:["'self'"],frameAncestors:["'none'"]}}))
 // Canonicalize the explicitly owned www host and the production Pages host (not hashed previews), preserving path and query.
 // 2026-10-31: 대표 주소는 PUBLIC_SITE_URL 하나. 소유한 다른 호스트(.kr·.com·www·운영 pages.dev)는 그쪽으로 301 — 도메인 전환 시 변수만 바꾸면 된다.
@@ -82,8 +85,10 @@ app.use('*',async(c,next)=>{
 })
 const purgeEdge=async(origin:string)=>{if(typeof caches==='undefined')return;const d=assemble(),paths=[...basePaths,...hubs.map(hubPath),...topics.map(topicPath),...d.treatments.map(t=>'/treatments/'+t.slug),...d.doctors.map(x=>'/doctors/'+x.slug),'/sitemap.xml','/sitemap-languages.xml','/llms.txt','/llms-full.txt','/feed.xml'];await Promise.all(paths.flatMap(p=>[p,localPath(p,'en')]).map(p=>(caches as any).default.delete(new Request(origin+p)).catch(()=>false)))}
 app.use('/static/*',serveStatic({root:'./public'}))
-app.use('/api/*',bodyLimit({maxSize:5*1024*1024,onError:c=>c.json({error:'요청 크기가 너무 큽니다. 최대 5MB까지 허용됩니다.'},413)}))
-app.use('/api/admin/*',async(c,next)=>{c.header('Cache-Control','no-store');if(!['GET','HEAD'].includes(c.req.method)){const origin=c.req.header('Origin');if(origin!==new URL(c.req.url).origin)return c.json({error:'허용되지 않은 요청입니다.'},403)}await next();if(!['GET','HEAD'].includes(c.req.method)&&c.res.status<400&&launchIndexable(c.env.PUBLIC_SITE_URL,c.req.url))c.executionCtx.waitUntil(purgeEdge(siteOrigin(c.env.PUBLIC_SITE_URL,c.req.url)))})
+// 의료진 소개 영상 조각(10MB)만 따로 허용하고, 나머지 API 는 그대로 5MB.
+const apiBodyLimit=bodyLimit({maxSize:5*1024*1024,onError:c=>c.json({error:'요청 크기가 너무 큽니다. 최대 5MB까지 허용됩니다.'},413)}),videoPartLimit=bodyLimit({maxSize:VIDEO_PART,onError:c=>c.json({error:'영상 조각이 너무 큽니다.'},413)})
+app.use('/api/*',(c,next)=>new URL(c.req.url).pathname==='/api/admin/video/part'?videoPartLimit(c,next):apiBodyLimit(c,next))
+app.use('/api/admin/*',async(c,next)=>{c.header('Cache-Control','no-store');if(!['GET','HEAD'].includes(c.req.method)){const origin=c.req.header('Origin');if(origin!==new URL(c.req.url).origin)return c.json({error:'허용되지 않은 요청입니다.'},403)}await next();if(!['GET','HEAD'].includes(c.req.method)&&c.res.status<400&&!/^\/api\/admin\/video\//.test(new URL(c.req.url).pathname)&&launchIndexable(c.env.PUBLIC_SITE_URL,c.req.url))c.executionCtx.waitUntil(purgeEdge(siteOrigin(c.env.PUBLIC_SITE_URL,c.req.url)))})
 app.use('*',async(c,next)=>{await next();if(!launchIndexable(c.env.PUBLIC_SITE_URL,c.req.url)||privatePath(new URL(c.req.url).pathname)||c.res.status>=400)c.header('X-Robots-Tag','noindex, nofollow')})
 app.use('*',async(c,next)=>{const u=new URL(c.req.url);if(c.req.method==='GET'&&!/^\/(api|admin)(?:\/|$)/.test(u.pathname)&&u.searchParams.has('branch')){u.searchParams.delete('branch');return c.redirect(u.pathname.replace(/^\/+/,'/')+u.search+u.hash,301)}await next()})
 // 앞의 // 도 하나로 — 그대로 두면 //다른주소/ 가 다른 사이트로 나간다
@@ -215,6 +220,7 @@ app.route('/api/admin',operationRoutes)
 app.route('/api/admin',notificationRoutes)
 app.route('/api/admin',metricsAdmin)
 app.route('/api/admin',studio)
+app.route('/api/admin',videoRoutes)
 app.route('/api/admin',adminRequests)
 app.route('/api/admin',pushRoutes)
 app.route('/api/admin',feeRoutes)
@@ -241,7 +247,8 @@ app.post('/api/admin/upload',async c=>{
  if(!ext)return c.json({error:'JPG, PNG, WebP 이미지 파일만 업로드할 수 있습니다.'},400)
  const key=crypto.randomUUID()+'.'+ext;await c.env.R2.put(key,b,{httpMetadata:{contentType:type}});return c.json({url:'/media/'+key})
 })
-app.get('/media/:key',async c=>{const key=c.req.param('key');if(!/^[a-f0-9-]+\.(png|jpg|webp)$/.test(key))return c.notFound();const published=await c.env.DB?.prepare("SELECT id FROM posts WHERE status='published' AND instr(body,?)>0 LIMIT 1").bind('/media/'+key).first();const content=await loadContent(c.env.DB);const path='/media/'+key;const contentRef=content.doctors.some(d=>d.image===path)||content.videos.some(v=>v.image===path)||content.operations.some(o=>o.verified&&['pricing','parking','accessibility','equipment','careers','legal','sedation'].includes(o.category)&&o.body.includes(']('+path+')'));const caseRef=content.showcases.some(s=>approvedShowcase(s)&&s.category==='case'&&(s.beforeImage===path||s.afterImage===path));const editorialRef=[...content.columns,...content.showcases.filter(approvedShowcase)].some(e=>e.coverImage===path||(e.body.includes(path)&&bodyMedia(e.body).includes(path)));if(!published&&!contentRef&&!caseRef&&!editorialRef&&!await popupImageInUse(c.env.DB,path)&&!['admin','editor','reviewer'].includes((await getActor(c))?.role||''))return c.notFound();const obj=await c.env.R2?.get(key);if(!obj)return c.notFound();c.header('Content-Type',obj.httpMetadata?.contentType||'application/octet-stream');c.header('Cache-Control','private, no-store');return c.body(obj.body)})
+app.get('/media/video/:key',serveVideo)
+app.get('/media/:key',async c=>{const key=c.req.param('key');if(!/^[a-f0-9-]+\.(png|jpg|webp)$/.test(key))return c.notFound();const published=await c.env.DB?.prepare("SELECT id FROM posts WHERE status='published' AND instr(body,?)>0 LIMIT 1").bind('/media/'+key).first();const content=await loadContent(c.env.DB);const path='/media/'+key;const contentRef=content.doctors.some(d=>d.image===path||d.introVideo.poster===path||d.blocks.some(b=>b.image===path))||content.treatments.some(t=>t.cases.some(x=>x.image===path)||t.blocks.some(b=>b.image===path))||content.videos.some(v=>v.image===path)||content.operations.some(o=>o.verified&&['pricing','parking','accessibility','equipment','careers','legal','sedation'].includes(o.category)&&o.body.includes(']('+path+')'));const caseRef=content.showcases.some(s=>approvedShowcase(s)&&s.category==='case'&&(s.beforeImage===path||s.afterImage===path));const editorialRef=[...content.columns,...content.showcases.filter(approvedShowcase)].some(e=>e.coverImage===path||(e.body.includes(path)&&bodyMedia(e.body).includes(path)));if(!published&&!contentRef&&!caseRef&&!editorialRef&&!await popupImageInUse(c.env.DB,path)&&!['admin','editor','reviewer'].includes((await getActor(c))?.role||''))return c.notFound();const obj=await c.env.R2?.get(key);if(!obj)return c.notFound();c.header('Content-Type',obj.httpMetadata?.contentType||'application/octet-stream');c.header('Cache-Control','private, no-store');return c.body(obj.body)})
 // /cases is listed only once at least one consented case is public (thin empty page otherwise).
 // The English home (/en) is linked from the language switch on every page, so it is also listed in /sitemap.xml (2026-12-06);
 // the rest of /en stays in sitemap-languages.xml.

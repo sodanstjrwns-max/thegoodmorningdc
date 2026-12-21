@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {build} from 'esbuild'
 const base=process.env.TEST_URL||'http://localhost:3000';assert.match(base,/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/,'Local synthetic tests only')
-const bundled=await build({stdin:{contents:"export * from './src/content';export * from './src/visual-edit';export {createPages} from './src/pages'",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,logLevel:'error'})
+const bundled=await build({stdin:{contents:"export * from './src/content';export * from './src/visual-edit';export {createPages} from './src/pages';export {localizeHTML} from './src/locales'",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false,logLevel:'error'})
 const lib=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'))
 
 // ── 단위: 주소 해석·기본값·검증·화면·표식 ──
@@ -72,6 +72,28 @@ assert.match(dhtml,/id="doctor-intro-video"><h2>원장 인사<\/h2>/);assert.mat
 const fileHtml=(()=>{const f={...dv,introVideo:{title:'',youtube:'',file:'/media/video/'+crypto.randomUUID()+'.mp4',poster:'/media/'+crypto.randomUUID()+'.jpg'}};const c=lib.assemble([{kind:'doctor',key:'kang-dowook',live_json:JSON.stringify(f)}]);return lib.createPages(c).doctorPage(c.doctors.find(d=>d.slug==='kang-dowook'))})()
 assert.match(fileHtml,/<video controls playsinline preload="metadata" src="\/media\/video\/[a-f0-9-]+\.mp4" poster="\/media\/[a-f0-9-]+\.jpg"/)
 const noVideos=lib.assemble([{kind:'doctor',key:'kang-dowook',live_json:JSON.stringify({...doc,videos:[]})}]);assert.doesNotMatch(lib.createPages(noVideos).doctorPage(noVideos.doctors[0]),/병원 제공 원장 설명 영상/)
+// 의료진 상세 고정 문단 → 의료진 편집 칸(2026-12-21 후속): 기본값은 지금 화면 그대로, 구역 순서·숨김, 영어판 짝 유지
+const kd=lib.normalizeEntry('doctor',structuredClone(lib.baseline('doctor','kang-dowook'))),js=lib.normalizeEntry('doctor',structuredClone(lib.baseline('doctor','kang-jongseung')))
+assert.deepEqual(kd.layout,['introVideo','blocks','focus','approach','videos','broadcast']);assert.equal(kd.focus.groups.length,2);assert.equal(kd.focus.groups[0].items[0].link,'/treatments/sedation');assert.equal(kd.approach.quote,'어디가 어떻게 불편하신지 끝까지 듣는 것에서 진료가 시작됩니다.');assert.equal(kd.broadcast.items.length,2)
+assert.equal(js.focus.paragraphs.length,2);assert.equal(js.focus.links.length,2);assert.equal(js.broadcast.items.length,0);assert.equal(js.approach.quote,'')
+const renderDoc=(slug,patch)=>{const c=lib.assemble([{kind:'doctor',key:slug,live_json:JSON.stringify({...lib.normalizeEntry('doctor',structuredClone(lib.baseline('doctor',slug))),...patch})}]);return lib.createPages(c).doctorPage(c.doctors.find(d=>d.slug===slug))}
+for(const d of lib.assemble().doctors){const c0=lib.assemble();assert.equal(renderDoc(d.slug,{}),lib.createPages(c0).doctorPage(c0.doctors.find(x=>x.slug===d.slug)),'saving the defaults keeps '+d.slug+' byte-identical')}
+const reordered=renderDoc('kang-dowook',{layout:['broadcast','approach','focus','videos','introVideo','blocks']});assert.ok(reordered.indexOf('id="broadcast-appearances"')<reordered.indexOf('id="doctor-approach"')&&reordered.indexOf('id="doctor-approach"')<reordered.indexOf('id="director-focus"'))
+assert.doesNotMatch(renderDoc('kang-dowook',{layout:[]}),/director-focus|doctor-approach|broadcast-appearances|병원 제공 원장 설명 영상/)
+const editedDoc=renderDoc('kang-dowook',{focus:{...kd.focus,title:'새 제목 <b>',groups:[kd.focus.groups[1],kd.focus.groups[0]]},approach:{...kd.approach,quote:'',title:'첫 줄\n둘째 줄'},profile:{...kd.profile,note:''}})
+assert.match(editedDoc,/<h2>새 제목 &lt;b&gt;<\/h2>/);assert.ok(editedDoc.indexOf('강점으로 꼽는 분야')<editedDoc.indexOf('주요 진료'));assert.doesNotMatch(editedDoc,/doctor-source-quote/);assert.match(editedDoc,/<h2>첫 줄<br>둘째 줄<\/h2>/);assert.match(editedDoc,/진료 요일은 예약 시 확인해 주세요\.<\/p>/)
+const enEdited=lib.localizeHTML(editedDoc,'en','/doctors/kang-dowook','https://x.test');assert.match(enEdited,/새 제목/,'edited paragraph stays Korean in /en');assert.match(enEdited,/Areas of particular strength/);assert.match(enEdited,/Main areas/);assert.match(enEdited,/Dental care under conscious sedation/);assert.doesNotMatch(enEdited,/강점으로 꼽는 분야/)
+const vc=lib.assemble([{kind:'doctor',key:'kang-dowook',live_json:JSON.stringify({...kd,broadcast:{...kd.broadcast,title:'방송 제목 고침'}})}]);assert.match(lib.createPages(vc).videoPage(),/방송 제목 고침/,'/video shows the same broadcast panel')
+const badDoc=(patch,re)=>assert.throws(()=>lib.validate('doctor','kang-dowook',{...kd,...patch},true),re)
+badDoc({layout:['focus','focus']},/구역/);badDoc({layout:['hero']},/구역/)
+for(const link of ['//evil.example','javascript:alert(1)','https://evil.example'])badDoc({focus:{...kd.focus,links:[{text:'a',link}]}},/홈페이지 안 주소/)
+badDoc({focus:{...kd.focus,groups:[{title:'',items:[{text:'',link:''}]}]}},/글을 입력/)
+badDoc({broadcast:{...kd.broadcast,items:[{publisher:'',title:'a',description:'',youtube:'https://evil.example/watch?v='+id}]}},/YouTube/)
+badDoc({approach:{...kd.approach,questions:['']}},/질문/);badDoc({focus:{...kd.focus,extra:1}},/허용되지 않은/)
+const mk=lib.markValue('doctor',kd);for(const p of ['focus.title','focus.groups.0.items.0.text','focus.note','approach.title','approach.quote','approach.questions.0','broadcast.items.0.title','profile.bioTitle','videosTitle'])assert.ok(mk.paths.includes(p),p);assert.ok(!mk.paths.some(p=>/link|layout|youtube/.test(p)))
+const mc2=lib.assemble([{kind:'doctor',key:'kang-dowook',live_json:JSON.stringify(mk.value)}]),mh=lib.applyMarks(lib.createPages(mc2).doctorPage(mc2.doctors.find(d=>d.slug==='kang-dowook')),mk.paths)
+assert.doesNotMatch(mh,/[-]/);assert.match(mh,/<a href="\/treatments\/sedation"><span data-edit="focus\.groups\.0\.items\.0\.text">/);assert.match(mh,/<h2><span data-edit="approach\.title">약력 다음에는,<\/span><br><span data-edit="approach\.title">/);assert.match(mh,/<p>“<span data-edit="approach\.quote">/)
+for(const tag of mh.match(/<[^>]+>/g))assert.ok(!/data-edit/.test(tag)||/^<span data-edit="[\w.]+">$/.test(tag),'markers never leak into attributes: '+tag)
 console.log('unit ok')
 
 // ── 서버(로컬): 저장·공개·사진·영상 조각 업로드·206·미리보기 표식 ──
@@ -121,6 +143,13 @@ try{
  const dhtml2=await pub('/doctors/kang-dowook');assert.match(dhtml2,new RegExp('<video controls playsinline preload="metadata" src="'+fin.url+'" poster="'+thumb+'"'));assert.match(dhtml2,/새 설명 영상/);assert.match(dhtml2,/원장 한마디/)
  const order=[...dhtml2.matchAll(/doctor-explanations"><h2>병원 제공 원장 설명 영상[\s\S]*?<\/section>/g)][0][0].match(/data-video="([\w-]{11})"/g).filter((x,i,a)=>a.indexOf(x)===i);assert.deepEqual(order.map(x=>x.slice(12,23)),[lib.youtubeId(d.draft.videos[3].youtube),lib.youtubeId(d.draft.videos[0].youtube),id],'reordered explainer videos')
  const anonRange=await anon.request.get(base+fin.url,{headers:{Range:'bytes=100-199'}});assert.equal(anonRange.status(),206,'published intro video streams with 206');assert.equal(anonRange.headers()['cache-control'],'private, no-store')
+ // 의료진 고정 문단 편집·구역 순서(2026-12-21 후속): 잘못된 링크는 막고, 고친 글은 공개 화면·영어판(고친 문단만 한국어)에 나온다.
+ let d2=await entry('doctor','kang-dowook');assert.equal(d2.draft.focus.title,'강도욱 원장이 집중하는 진료')
+ const dv2={...d2.draft,layout:['focus','approach','introVideo','blocks','videos','broadcast'],focus:{...d2.draft.focus,title:'원장이 고친 집중 진료 제목',paragraphs:['새 문단']},approach:{...d2.draft.approach,quote:'원장이 고친 철학'}}
+ await save('doctor','kang-dowook',{...dv2,focus:{...dv2.focus,links:[{text:'x',link:'https://evil.example'}]}},'draft',d2.revision,400)
+ await save('doctor','kang-dowook',dv2,'publish',d2.revision)
+ const dh3=await pub('/doctors/kang-dowook');assert.match(dh3,/<h2>원장이 고친 집중 진료 제목<\/h2><p>새 문단<\/p>/);assert.match(dh3,/“원장이 고친 철학”/);assert.ok(dh3.indexOf('id="director-focus"')<dh3.indexOf('id="doctor-approach"')&&dh3.indexOf('id="doctor-approach"')<dh3.indexOf('id="doctor-intro-video"'));assert.doesNotMatch(dh3,/data-edit|[-]/)
+ const en3=await pub('/en/doctors/kang-dowook');assert.match(en3,/원장이 고친 집중 진료 제목/);assert.match(en3,/Areas of particular strength/);assert.match(en3,/Dental care under conscious sedation/)
  // 화면 편집: 보면서 고치기·순서 바꾸기
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',dlg=>dlg.accept())
  await page.goto(base+'/admin');await page.locator('[data-kind="treatment"]').click();await page.locator('[data-studio-edit="implant-sedation"]').click()
@@ -145,6 +174,18 @@ try{
  await page.screenshot({path:'test-results/admin-pdf-visual.png'})
  await page.locator('#studio-close').click();await page.locator('#studio-editor').waitFor({state:'hidden'});assert.equal(await page.locator('.studio-split').count(),0)
  await page.locator('[data-kind="doctor"]').click();await page.locator('[data-studio-edit="kang-dowook"]').click();await page.frameLocator('.studio-live iframe').locator('[data-edit="introVideo.title"]').waitFor()
+ await page.evaluate(()=>scrollTo(0,document.querySelector('.studio-split').getBoundingClientRect().top+scrollY-108))
+ const dframe=page.frameLocator('.studio-live iframe')
+ await dframe.locator('#director-focus h2 [data-edit="focus.title"]').click();await page.locator('.studio-inline textarea').fill('화면에서 고친 집중 진료');assert.equal(await page.locator('[data-field="focus.title"]').inputValue(),'화면에서 고친 집중 진료');await dframe.locator('#director-focus h2',{hasText:'화면에서 고친 집중 진료'}).waitFor({timeout:8000})
+ await dframe.locator('[data-edit="approach.questions.0"]').first().click();assert.equal(await page.locator('.studio-inline').isVisible(),true);await page.locator('[data-inline-close]').click()
+ await dframe.locator('#broadcast-appearances [data-edit="broadcast.items.0.title"]').click();assert.equal(await page.locator('.studio-inline textarea').inputValue(),await page.locator('[data-field="broadcast.items.0.title"]').inputValue());await page.locator('[data-inline-close]').click()
+ const layoutOrder=()=>page.locator('[data-field^="layout."]').evaluateAll(xs=>xs.map(x=>x.value))
+ assert.deepEqual((await layoutOrder()).slice(0,2),['focus','approach']);await page.locator('[data-move="layout"][data-index="1"][data-step="-1"]').click();assert.deepEqual((await layoutOrder()).slice(0,2),['approach','focus'])
+ await page.waitForFunction(()=>{const d=document.querySelector('.studio-live iframe').contentDocument,a=d.getElementById('doctor-approach'),f=d.getElementById('director-focus');return !!a&&!!f&&!!(a.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_FOLLOWING)},null,{timeout:8000})
+ const lastKey=(await layoutOrder()).at(-1);await page.locator(`[data-remove="layout"][data-index="${(await layoutOrder()).length-1}"]`).click();assert.equal((await layoutOrder()).includes(lastKey),false)
+ await page.locator('[data-add="layout"]').click();assert.equal((await layoutOrder()).at(-1),lastKey,'hidden section can be put back')
+ await page.locator('[data-move="focus.groups"][data-index="0"][data-step="1"]').click();await page.waitForFunction(()=>{const t=document.querySelector('.studio-live iframe').contentDocument.querySelector('#director-focus .director-focus-grid h3')?.textContent||'';return t.includes('강점으로 꼽는 분야')},null,{timeout:8000})
+ await page.screenshot({path:'test-results/admin-pdf-doctor-text.png'})
  // 아이폰 고효율(HEVC) 영상은 올리기 전에 막고, H.264 MP4 는 조각으로 올라가 첫 화면 사진까지 채워진다.
  const box=(type,body)=>{const h=Buffer.alloc(8);h.writeUInt32BE(8+body.length,0);h.write(type,4,'latin1');return Buffer.concat([h,body])}
  fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync('test-results/hevc-sample.mov',Buffer.concat([box('ftyp',Buffer.from('qt  \0\0\0\0qt  ','latin1')),box('moov',Buffer.concat([Buffer.from('stsd','latin1'),Buffer.alloc(12),Buffer.from('hvc1','latin1'),Buffer.alloc(64)]))]))
@@ -157,7 +198,7 @@ try{
  await page.screenshot({path:'test-results/admin-pdf-doctor-video.png'});await page.locator('#studio-close').click()
  for(const width of [390,1024]){await page.setViewportSize({width,height:844});await page.locator('[data-kind="treatment"]').click();await page.locator('[data-studio-edit="implant-sedation"]').click();if(width<1100)await page.locator('#studio-visual-toggle').click();await page.frameLocator('.studio-live iframe').locator('[data-edit="name"]').first().waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'admin overflow '+width);await page.screenshot({path:`test-results/admin-pdf-visual-${width}.png`});await page.locator('#studio-close').click()}
  assert.deepEqual(errors,[])
- console.log('PASS admin-pdf: inblog case cards (normalize/validate/XSS/thumb upload/private until publish), related videos (watch/shorts/youtu.be), text+photo blocks at 3 places, doctor intro video (YouTube/file chunks/206/416/private, UI upload with HEVC block + poster), explainer videos reorder, empty list hides sections, visual edit markers (preview only) + inline edit + reorder + mobile/1024 widths')
+ console.log('PASS admin-pdf: inblog case cards (normalize/validate/XSS/thumb upload/private until publish), related videos (watch/shorts/youtu.be), text+photo blocks at 3 places, doctor intro video (YouTube/file chunks/206/416/private, UI upload with HEVC block + poster), explainer videos reorder, empty list hides sections, visual edit markers (preview only) + inline edit + reorder + mobile/1024 widths, doctor page fixed text (profile/focus/approach/broadcast/videos title) editable + section order + /en pairs kept')
 }finally{
  for(const path of pending){try{const [kind,key]=path.split('/'),e=await entry(kind,key);if(e?.revision){const r=await request(`content/${kind}/${key}?revision=${e.revision}`,'DELETE');assert.equal(r.status(),200,await r.text())}}catch(e){console.error('CLEANUP REQUIRED:',path,e.message)}}
  assert.equal(await pub('/treatments/implant-sedation'),before.treatment,'restored treatment page is identical');assert.equal(await pub('/doctors/kang-dowook'),before.doctor,'restored doctor page is identical')

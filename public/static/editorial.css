@@ -8,3 +8,38 @@
 @media(max-width:1050px){.editorial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.editorial-reading-layout{gap:30px;grid-template-columns:180px minmax(0,1fr)}}
 @media(max-width:760px){.board-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:18px;gap:12px}.board-filters label:first-child{grid-column:1/-1}.board-filters input,.board-filters select{font-size:16px}.board-filters .text-link{min-height:44px}.editorial-grid{grid-template-columns:minmax(0,1fr);gap:20px}.editorial-card-copy h2{font-size:23px!important}.board-result{align-items:flex-start;flex-direction:column;gap:6px}.editorial-reading-layout{display:block}.editorial-heading{padding-top:32px;padding-bottom:28px}.editorial-lead{font-size:17px}.editorial-byline{gap:10px}.article-toc{position:static;max-height:260px;margin-bottom:30px;padding:12px 18px;background:#edf0e5;border-radius:6px}.editorial-prose{font-size:17px;line-height:1.95}.editorial-prose h2{font-size:25px}.editorial-prose h3{font-size:21px}.editorial-content [id]{scroll-margin-top:130px}.editorial-end{flex-wrap:wrap}.rich-toolbar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain;padding:8px}.rich-toolbar button{flex-shrink:0;min-height:44px;font-size:13px}.rich-composer .tiptap{padding:16px;min-height:360px;font-size:17px}.rich-link-dialog{padding:18px}.rich-focus{inset:0;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}.admin-page #studio-editor>.studio-actions{bottom:0;flex-wrap:wrap;padding:10px 0;padding-bottom:max(10px,env(safe-area-inset-bottom))}.admin-page #studio-editor>.studio-actions .btn{font-size:12px;padding:10px;min-height:44px}.studio-autosave{line-height:1.6}.editorial-check{padding:16px}.reader-large .editorial-prose{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.editorial-detail *,.rich-composer *{scroll-behavior:auto!important}}
+/* 2026-12-21 원장 PDF: 목록 순서 바꾸기 · 사진/영상 칸 · 「보면서 고치기」(관리자 전용) */
+.admin-page .studio-row-tools{display:grid;grid-template-columns:auto auto;gap:4px;flex-shrink:0}
+.admin-page .studio-row-tools [data-remove]{grid-column:1/-1}
+.admin-page .studio-array-row>.studio-media-field{flex:1}
+.admin-page .studio-row-tools button[disabled]{opacity:.35;cursor:default}
+.admin-page .studio-media-field{display:grid;gap:8px;min-width:0}
+.admin-page .studio-media-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-page .studio-media-row button{border:1px solid #c4c9b9;padding:7px 10px;background:#f5f5ec;font-size:12px;min-height:40px}
+.admin-page .studio-thumb{width:160px;height:90px;object-fit:cover;border:1px solid #c9cfbd;background:#eceee6;display:block;flex-shrink:0}
+.admin-page .studio-thumb-empty{display:grid;place-items:center;font-size:12px;color:#717965}
+.admin-page .studio-media-note{font-size:12px;color:#5f6955;margin:0;line-height:1.6;font-weight:500}
+.admin-page .studio-ok{color:#2f6b3a}.admin-page .studio-bad{color:#a2331f}
+.admin-page #studio-visual-toggle{margin:12px 0 4px}
+.admin-page #studio-visual-toggle[aria-pressed=true]{background:#282e27;color:#f6d469}
+.admin-page .studio-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:22px;align-items:start}
+/* 위 고정 머리줄(96px)과 아래 고정 저장 줄을 피해서 붙는다 */
+.admin-page .studio-live{position:sticky;top:108px;height:calc(100vh - 196px);height:calc(100dvh - 196px);min-height:420px;display:flex;flex-direction:column;border:1px solid #b7c2a8;background:#fffdf8;min-width:0}
+.admin-page .studio-live-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #d2d6c8;font-size:12px}
+.admin-page .studio-live-bar p{margin:0;line-height:1.5}
+.admin-page .studio-live-modes{display:flex;gap:6px;flex-wrap:wrap}
+.admin-page .studio-live-modes button{min-height:36px;padding:6px 10px;border:1px solid #c4c9b9;background:#f5f5ec;font-size:12px}
+.admin-page .studio-live-modes button[aria-pressed=true]{background:#282e27;color:#f6d469}
+.admin-page .studio-live-stage{position:relative;flex:1;overflow:hidden;background:#e9ebe3}
+.admin-page .studio-live-stage iframe{position:absolute;top:0;left:0;border:0;background:#fff;transform-origin:0 0;max-width:none}
+.admin-page .studio-live-status{margin:0;padding:6px 10px;font-size:12px;color:#5f6955;border-top:1px solid #d2d6c8}
+.admin-page .studio-inline{position:absolute;z-index:4;width:min(440px,calc(100% - 16px));background:#fff;border:2px solid #282e27;box-shadow:0 12px 30px #1d241a33;padding:10px;display:grid;gap:8px}
+.admin-page .studio-inline[hidden]{display:none}
+.admin-page .studio-inline-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.admin-page .studio-inline-head button,.admin-page .studio-inline-foot button{border:1px solid #c4c9b9;padding:6px 10px;background:#f5f5ec;font-size:12px;min-height:36px}
+.admin-page .studio-inline textarea{font-size:15px;width:100%}
+.admin-page .studio-inline-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.admin-page .studio-inline-foot small{font-size:11px;color:#717965}
+.admin-page .studio-field-flash{outline:3px solid #f2d45e;outline-offset:2px}
+@media(min-width:1300px){.admin-page .studio-split{width:min(1560px,calc(100vw - 48px));margin-left:calc(50% - min(780px,50vw - 24px));position:relative;z-index:1;background:#fffdf8;border:1px solid #cbd0c1;padding:18px}}
+@media(max-width:1099px){.admin-page .studio-split{grid-template-columns:minmax(0,1fr)}.admin-page .studio-live{position:relative;top:0;height:72vh;order:-1}}

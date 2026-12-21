@@ -2,6 +2,7 @@ import * as source from './data'
 import {readWithRetry as readQuery} from './reliability'
 import {markdown,imagePath} from './markdown'
 import {treatmentMedia} from './case-media-data'
+import {doctorFocusDefault,type DoctorFocus} from './director'
 
 export const nativeSections = ['hero-section','care-priorities','director-story','opening-films','sedation-story','inclusive-care','trust','philosophy','question-story','why-goodmorning','treatments','preservation-assembly','revision-story','physician-deck','clinic-space-story','language-reveal','journal','visit-story','visit','implant-scroll-story','patient-reviews','cheongnyangni-guide']
 export const officialSource = 'https://thegoodmorningdental.com/'
@@ -40,6 +41,23 @@ export type TreatmentBlock={place:string;title:string;body:string;image:string;i
 export type DoctorVideo={youtube:string;title:string;category:string}
 export type DoctorBlock={title:string;body:string;image:string;imageAlt:string}
 export type IntroVideo={title:string;youtube:string;file:string;poster:string}
+// 2026-12-21 원장 PDF 4(c) 후속: 의료진 상세 페이지에서 코드에 고정돼 있던 글(약력 제목·집중 진료·진료 철학·방송 출연·설명 영상 제목)과
+// 아래 구역 순서. 칸이 없으면 아래 기본값(지금 화면 그대로), 빈 목록이면 원장이 지운 것.
+export type DoctorProfileText={bioTitle:string;areasTitle:string;note:string}
+export type DoctorApproachText={eyebrow:string;title:string;lead:string;quote:string;quoteSource:string;note:string;stepsTitle:string;riskTitle:string;questionsTitle:string;questions:string[];columnsTitle:string;closing:string}
+export type DoctorBroadcast={eyebrow:string;title:string;lead:string;items:{publisher:string;title:string;description:string;youtube:string}[];note:string}
+export type {DoctorFocus}
+export const doctorSections=['introVideo','blocks','focus','approach','videos','broadcast']
+export const doctorTextLimits={paragraphs:20,groups:8,items:30,links:10,questions:10,broadcast:20}
+export const doctorProfileDefault=():DoctorProfileText=>({bioTitle:'학력 · 경력',areasTitle:'관련 진료 분야',note:'제공받은 전체 프로필을 바탕으로 구성했습니다.'})
+export const doctorApproachDefault=(slug:string):DoctorApproachText=>({eyebrow:'UNDERSTAND BEFORE YOU DECIDE',title:'약력 다음에는,\n진료를 이해하는 이야기.',lead:'관련 진료의 확인 과정과 한계를 먼저 살펴보고, 상담에서 질문해 보세요.',
+ quote:slug==='kang-dowook'?'어디가 어떻게 불편하신지 끝까지 듣는 것에서 진료가 시작됩니다.':'',quoteSource:slug==='kang-dowook'?'강도욱 원장 · 병원 제공 사전 설문, 병원 철학 항목':'',
+ note:'아래 내용은 제공 프로필에 연결된 병원 진료 안내입니다. 개별 의료진의 인터뷰나 환자별 확정 치료 계획이 아닙니다. 실제 담당 의료진·일정은 예약 시 확인해 주세요.',
+ stepsTitle:'먼저 확인하는 과정',riskTitle:'선택 전에 함께 확인할 한계',questionsTitle:'상담에서 물어보세요',questions:['어떤 확인 결과를 근거로 치료 방법을 선택하나요?','다른 방법과 비교할 점이나 추가 진료·의뢰가 필요한 경우가 있나요?'],
+ columnsTitle:'이 의료진의 공개 칼럼',closing:'의료진 고유의 진료 기준이나 직접 발언은 확인된 자료가 있을 때만 별도로 소개합니다.'})
+export const doctorBroadcastDefault=(slug:string):DoctorBroadcast=>slug==='kang-dowook'?{eyebrow:'IN CONVERSATION / MEDIA',title:'방송에서 만나는 강도욱 원장',lead:'공식 채널에 공개된 출연 영상입니다. 선택하면 새 창에서 YouTube 원본이 열립니다.',
+ items:broadcastLinks.map(v=>({publisher:v.publisher,title:v.title,description:v.description,youtube:'https://www.youtube.com/watch?v='+v.id})),note:'영상은 일반적인 의료정보입니다. 개인별 진단·치료 계획은 진료 후 결정되며, 방송 출연이 치료 결과를 보장하지 않습니다.'}:{eyebrow:'',title:'',lead:'',items:[],note:''}
+export const doctorVideosTitleDefault='병원 제공 원장 설명 영상'
 export const blockPlaces=['explanation','process','faq']
 export const mediaLimits={cases:60,videos:30,blocks:20,title:200,body:6000,alt:300}
 // 「병원 제공 원장 설명 영상」 기본 목록(원장이 편집하기 전). 순서는 설명 영상(video) 순서를 따른다.
@@ -75,9 +93,15 @@ export function withTreatmentExtras<T extends {slug:string}>(t:T):T&{cases:CaseL
   videos:Array.isArray(x.videos)?x.videos:(m?.videos||[]).map(v=>({youtube:youtubeWatch(v.id),title:v.title})),
   blocks:Array.isArray(x.blocks)?x.blocks:[]}
 }
-export function withDoctorExtras<T extends {slug:string}>(d:T,videos:{id:string;title:string;category:string}[]):T&{introVideo:IntroVideo;videos:DoctorVideo[];blocks:DoctorBlock[]}{
+const plain=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+// 저장된 묶음 칸은 기본값 위에 덮는다(빠진 칸만 기본값, 빈 목록은 그대로 빈 목록).
+const over=<V extends object>(base:V,saved:unknown):V=>plain(saved)?{...base,...saved} as V:base
+export function withDoctorExtras<T extends {slug:string}>(d:T,videos:{id:string;title:string;category:string}[]):T&{introVideo:IntroVideo;videos:DoctorVideo[];blocks:DoctorBlock[];profile:DoctorProfileText;layout:string[];focus:DoctorFocus;approach:DoctorApproachText;videosTitle:string;broadcast:DoctorBroadcast}{
  const x=d as any,ids=doctorExplainerIds[d.slug]||[]
  return {...d,
+  profile:over(doctorProfileDefault(),x.profile),layout:Array.isArray(x.layout)?x.layout:[...doctorSections],
+  focus:over(doctorFocusDefault(d.slug),x.focus),approach:over(doctorApproachDefault(d.slug),x.approach),
+  videosTitle:typeof x.videosTitle==='string'?x.videosTitle:doctorVideosTitleDefault,broadcast:over(doctorBroadcastDefault(d.slug),x.broadcast),
   introVideo:x.introVideo&&typeof x.introVideo==='object'&&!Array.isArray(x.introVideo)?x.introVideo:emptyIntroVideo(),
   videos:Array.isArray(x.videos)?x.videos:videos.filter(v=>ids.includes(v.id)).map(v=>({youtube:youtubeWatch(v.id),title:v.title,category:v.category})),
   blocks:Array.isArray(x.blocks)?x.blocks:[]}
@@ -93,7 +117,8 @@ export function normalizeEntry(kind:string,value:any,videos?:{id:string;title:st
  if(kind==='doctor'){
   const v=withDoctorExtras(value,videos||[...defaults.video].sort((a,b)=>a.order-b.order))
   return {...v,videos:Array.isArray(v.videos)?v.videos.map((x:any)=>x&&typeof x==='object'&&!Array.isArray(x)?{...x,youtube:cleanText(x.youtube),title:cleanText(x.title)}:x):v.videos,
-   introVideo:v.introVideo&&typeof v.introVideo==='object'&&!Array.isArray(v.introVideo)?{...v.introVideo,youtube:cleanText(v.introVideo.youtube)}:v.introVideo}
+   introVideo:v.introVideo&&typeof v.introVideo==='object'&&!Array.isArray(v.introVideo)?{...v.introVideo,youtube:cleanText(v.introVideo.youtube)}:v.introVideo,
+   broadcast:plain(v.broadcast)&&Array.isArray(v.broadcast.items)?{...v.broadcast,items:v.broadcast.items.map((x:any)=>plain(x)?{...x,youtube:cleanText(x.youtube)}:x)}:v.broadcast}
  }
  return normalizeEditorial(kind,value)
 }
@@ -125,7 +150,7 @@ const editorialFields={featured:false,summary:'',seoTitle:'',seoDescription:'',a
 export const normalizeEditorial=(kind:string,value:any)=>['column','showcase'].includes(kind)?{...editorialFields,...(kind==='showcase'?caseFields:{}),...value}:value
 export const templates:Record<Kind,any>={
  treatment:{slug:'',name:'',group:0,tag:'',description:'',symptoms:[''],details:[''],steps:[''],risk:'',doctor:'kang-dowook',faq:[['','']],sections:[{title:'',paragraphs:['']}],strengths:[''],related:[''],sourceLines:'',cases:[],videos:[],blocks:[]},
- doctor:{slug:'',name:'',role:'',image:'portrait-0',label:'MEDICAL TEAM',text:'',bio:[''],areas:[''],copySource:'홈페이지 소개 문구 · 원장 직접 인용 아님',doubleBoard:false,schedule:'진료 요일 확인 필요',introVideo:{title:'',youtube:'',file:'',poster:''},videos:[],blocks:[]},
+ doctor:{slug:'',name:'',role:'',image:'portrait-0',label:'MEDICAL TEAM',text:'',bio:[''],areas:[''],copySource:'홈페이지 소개 문구 · 원장 직접 인용 아님',doubleBoard:false,schedule:'진료 요일 확인 필요',profile:doctorProfileDefault(),layout:[...doctorSections],introVideo:{title:'',youtube:'',file:'',poster:''},blocks:[],focus:doctorFocusDefault(''),approach:doctorApproachDefault(''),videosTitle:doctorVideosTitleDefault,videos:[],broadcast:doctorBroadcastDefault('')},
  video:{key:'',id:'',title:'',category:'',image:'',order:10},
  faq:{key:'',question:'',answer:'',order:10},
  section:{key:'',title:'',body:'',enabled:true,order:10},
@@ -141,7 +166,10 @@ const T:Shape='text', N:Shape='number', B:Shape='boolean'
 const editorialShape={featured:B,summary:T,seoTitle:T,seoDescription:T,author:T,coverImage:T,coverAlt:T,faq:[[T]] as Shape,references:[{label:T,url:T}] as Shape,publishedAt:T,modifiedAt:T}
 export const shapes:Record<Kind,Shape>={
  treatment:{slug:T,name:T,group:N,tag:T,description:T,symptoms:[T],details:[T],steps:[T],risk:T,doctor:T,faq:[[T]],sections:[{title:T,paragraphs:[T]}],strengths:[T],related:[T],sourceLines:T,cases:[{url:T,title:T,date:T,image:T}],videos:[{youtube:T,title:T}],blocks:[{place:T,title:T,body:T,image:T,imageAlt:T}]},
- doctor:{slug:T,name:T,role:T,image:T,label:T,text:T,bio:[T],areas:[T],copySource:T,doubleBoard:B,schedule:T,introVideo:{title:T,youtube:T,file:T,poster:T},videos:[{youtube:T,title:T,category:T}],blocks:[{title:T,body:T,image:T,imageAlt:T}]},
+ doctor:{slug:T,name:T,role:T,image:T,label:T,text:T,bio:[T],areas:[T],copySource:T,doubleBoard:B,schedule:T,profile:{bioTitle:T,areasTitle:T,note:T},layout:[T],introVideo:{title:T,youtube:T,file:T,poster:T},blocks:[{title:T,body:T,image:T,imageAlt:T}],
+  focus:{eyebrow:T,title:T,paragraphs:[T],groups:[{title:T,items:[{text:T,link:T}]}],note:T,links:[{text:T,link:T}]},
+  approach:{eyebrow:T,title:T,lead:T,quote:T,quoteSource:T,note:T,stepsTitle:T,riskTitle:T,questionsTitle:T,questions:[T],columnsTitle:T,closing:T},
+  videosTitle:T,videos:[{youtube:T,title:T,category:T}],broadcast:{eyebrow:T,title:T,lead:T,items:[{publisher:T,title:T,description:T,youtube:T}],note:T}},
  video:{key:T,id:T,title:T,category:T,image:T,order:N},faq:{key:T,question:T,answer:T,order:N},section:{key:T,title:T,body:T,enabled:B,order:N},
  branch:{id:T,name:T,phone:T,address:T,station:T,hours:[[T]],note:T,booking:T,kakao:T,parking:T,accessibility:T,schedule:[T],exceptions:[{date:T,hours:T,note:T}]},
  channel:{key:T,title:T,branch:T,type:T,url:T,feedId:T,source:T,enabled:B},site:{key:T,story:[T],promises:[{title:T,text:T}]},
@@ -188,7 +216,34 @@ function validateMedia(kind:'treatment'|'doctor',v:any){
   if(iv.poster&&!mediaImagePattern.test(iv.poster))throw Error('소개 영상: 첫 화면 사진 경로를 확인하세요.')
   if(iv.youtube&&iv.file)throw Error('소개 영상은 YouTube 주소와 영상 파일 중 하나만 넣어 주세요.')
   v.blocks.forEach((b:any,i:number)=>block(b,'글 묶음 '+(i+1)))
+  validateDoctorText(v)
  }
+}
+// 의료진 상세 페이지 고정 문단(2026-12-21 후속): 길이·개수, 홈페이지 안 주소만 링크, 구역 키는 정해진 것만 한 번씩.
+const internalLink=/^\/(?!\/)[\w\-/]*$/
+function validateDoctorText(v:any){
+ const L=doctorTextLimits,len=(s:string,max:number,label:string)=>{if(s.length>max)throw Error(label+' '+max+'자 이내로 입력하세요.')}
+ const short=(s:string,label:string)=>len(s,mediaLimits.title,label),long=(s:string,label:string)=>len(s,mediaLimits.body,label)
+ const p=v.profile;short(p.bioTitle,'약력 제목은');short(p.areasTitle,'관련 진료 분야 제목은');long(p.note,'프로필 안내 문구는')
+ if(v.layout.length>doctorSections.length||v.layout.some((k:string)=>!doctorSections.includes(k))||new Set(v.layout).size!==v.layout.length)throw Error('구역 순서: 구역은 목록에 있는 것만 한 번씩 넣을 수 있습니다.')
+ const f=v.focus;short(f.eyebrow,'집중 진료 작은 제목은');short(f.title,'집중 진료 제목은');long(f.note,'집중 진료 안내 문구는')
+ if(f.paragraphs.length>L.paragraphs)throw Error('집중 진료 문단은 '+L.paragraphs+'개까지 넣을 수 있습니다.')
+ f.paragraphs.forEach((x:string,i:number)=>long(x,'집중 진료 문단 '+(i+1)+'은'))
+ if(f.groups.length>L.groups)throw Error('집중 진료 묶음은 '+L.groups+'개까지 넣을 수 있습니다.')
+ const linkCheck=(x:any,label:string,need:boolean)=>{short(x.text,label+' 글은');if(!x.text.trim())throw Error(label+': 글을 입력하세요.');if((need||x.link)&&!internalLink.test(x.link))throw Error(label+': 연결 주소는 홈페이지 안 주소(예: /treatments/sedation)만 넣을 수 있습니다.')}
+ f.groups.forEach((g:any,i:number)=>{short(g.title,'집중 진료 묶음 '+(i+1)+' 제목은');if(g.items.length>L.items)throw Error('집중 진료 묶음 '+(i+1)+': 항목은 '+L.items+'개까지 넣을 수 있습니다.');g.items.forEach((x:any,j:number)=>linkCheck(x,'집중 진료 묶음 '+(i+1)+'의 항목 '+(j+1),false))})
+ if(f.links.length>L.links)throw Error('집중 진료 아래 링크는 '+L.links+'개까지 넣을 수 있습니다.')
+ f.links.forEach((x:any,i:number)=>linkCheck(x,'집중 진료 아래 링크 '+(i+1),true))
+ const a=v.approach
+ for(const [k,label] of [['eyebrow','진료 이야기 작은 제목은'],['title','진료 이야기 제목은'],['quoteSource','인용 출처는'],['stepsTitle','확인 과정 제목은'],['riskTitle','한계 제목은'],['questionsTitle','질문 제목은'],['columnsTitle','칼럼 제목은']] as const)short(a[k],label)
+ for(const [k,label] of [['lead','진료 이야기 소개 문구는'],['quote','진료 철학 인용은'],['note','진료 이야기 안내 문구는'],['closing','진료 이야기 끝 문구는']] as const)long(a[k],label)
+ if(a.questions.length>L.questions)throw Error('상담 질문은 '+L.questions+'개까지 넣을 수 있습니다.')
+ a.questions.forEach((x:string,i:number)=>{if(!x.trim())throw Error('상담 질문 '+(i+1)+': 질문을 입력하세요.');short(x,'상담 질문 '+(i+1)+'은')})
+ short(v.videosTitle,'설명 영상 제목은')
+ const b=v.broadcast;short(b.eyebrow,'방송 출연 작은 제목은');short(b.title,'방송 출연 제목은');long(b.lead,'방송 출연 소개 문구는');long(b.note,'방송 출연 안내 문구는')
+ if(b.items.length>L.broadcast)throw Error('방송 출연 영상은 '+L.broadcast+'개까지 넣을 수 있습니다.')
+ b.items.forEach((x:any,i:number)=>{const label='방송 출연 '+(i+1);if(!youtubeId(x.youtube))throw Error(label+': YouTube 주소(일반·쇼츠·youtu.be)를 확인하세요.');if(!x.title.trim())throw Error(label+': 제목을 입력하세요.');short(x.title,label+' 제목은');short(x.publisher,label+' 방송사는');long(x.description,label+' 설명은')})
+ if(b.items.length&&!b.title.trim())throw Error('방송 출연: 영상이 있으면 구역 제목을 입력하세요.')
 }
 // 공개 전 R2 에 실제 파일이 있는지 확인할 업로드 경로(사진·영상).
 export function mediaUploads(kind:string,v:any):string[]{
@@ -273,7 +328,7 @@ export const promotionalFee=/할인|이벤트|특가|프로모션|무료|선착�
 export function normalizeFeeItems(value:any){if(Array.isArray(value?.items))value.items=value.items.map((i:any)=>i&&typeof i==='object'&&!Array.isArray(i)?{...i,hidden:i.hidden===true}:i);return value}
 export type Content = ReturnType<typeof assemble>
 export type TreatmentEntry=source.Treatment&{cases:CaseLink[];videos:VideoLink[];blocks:TreatmentBlock[]}
-export type DoctorEntry=typeof baseDoctors[number]&{introVideo:IntroVideo;videos:DoctorVideo[];blocks:DoctorBlock[]}
+export type DoctorEntry=typeof baseDoctors[number]&{introVideo:IntroVideo;videos:DoctorVideo[];blocks:DoctorBlock[];profile:DoctorProfileText;layout:string[];focus:DoctorFocus;approach:DoctorApproachText;videosTitle:string;broadcast:DoctorBroadcast}
 // feePageEnabled=false (admin '수가 공개' OFF) removes public fee tables; hidden items never render publicly.
 export function assemble(rows:any[]=[],options:{feePageEnabled?:boolean}={}){const feePageEnabled=options.feePageEnabled!==false
  const sets:Record<string,any[]>=structuredClone(defaults)

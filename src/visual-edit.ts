@@ -7,7 +7,7 @@ const anyMark=/\d+|/g
 // 화면에 글로 그려지는 칸만 표시한다. 주소·이미지·연결 키처럼 계산에 쓰이는 값은 건드리지 않는다.
 const markable:Record<string,RegExp>={
  treatment:/^(?:name|tag|description|risk|symptoms\.\d+|details\.\d+|steps\.\d+|strengths\.\d+|faq\.\d+\.[01]|sections\.\d+\.(?:title|paragraphs\.\d+)|cases\.\d+\.(?:title|date)|videos\.\d+\.title|blocks\.\d+\.(?:title|body))$/,
- doctor:/^(?:name|role|label|text|copySource|schedule|bio\.\d+|introVideo\.title|videos\.\d+\.(?:title|category)|blocks\.\d+\.(?:title|body))$/,
+ doctor:/^(?:name|role|label|text|copySource|schedule|bio\.\d+|introVideo\.title|videos\.\d+\.(?:title|category)|blocks\.\d+\.(?:title|body)|profile\.(?:bioTitle|areasTitle|note)|focus\.(?:eyebrow|title|paragraphs\.\d+|groups\.\d+\.(?:title|items\.\d+\.text)|note|links\.\d+\.text)|approach\.(?:eyebrow|title|lead|quote|quoteSource|note|stepsTitle|riskTitle|questionsTitle|questions\.\d+|columnsTitle|closing)|videosTitle|broadcast\.(?:eyebrow|title|lead|items\.\d+\.(?:publisher|title|description)|note))$/,
  faq:/^(?:question|answer)$/,
  video:/^title$/,
  site:/^(?:story\.\d+|promises\.\d+\.(?:title|text))$/

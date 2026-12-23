@@ -106,17 +106,20 @@ export function withDoctorExtras<T extends {slug:string}>(d:T,videos:{id:string;
   videos:Array.isArray(x.videos)?x.videos:videos.filter(v=>ids.includes(v.id)).map(v=>({youtube:youtubeWatch(v.id),title:v.title,category:v.category})),
   blocks:Array.isArray(x.blocks)?x.blocks:[]}
 }
+// 연결 키 목록(관련 진료·관련 진료 분야)의 빈 칸은 버린다. 편집기에서 「추가」만 누르고 비워 두면 ""가 남아
+// 미리보기·공개 때 「관련 진료가 아직 공개되지 않았습니다」로 막혔다(2026-12-23 수면임플란트).
+const slugList=(a:unknown)=>Array.isArray(a)?a.map(s=>typeof s==='string'?s.trim():s).filter(s=>s!==''):a
 // 편집기·저장·미리보기용: 빠진 칸을 채우고, 붙여 넣은 주소를 표준 모양으로 바꾼다(검증은 validate).
 export function normalizeEntry(kind:string,value:any,videos?:{id:string;title:string;category:string}[]){
  if(!value||typeof value!=='object'||Array.isArray(value))return value
  if(kind==='treatment'){
   const v=withTreatmentExtras(value)
-  return {...v,cases:Array.isArray(v.cases)?v.cases.map((c:any)=>c&&typeof c==='object'&&!Array.isArray(c)?{...c,url:inblogUrl(c.url)||cleanText(c.url),title:cleanText(c.title),date:cleanText(c.date),image:cleanText(c.image)}:c):v.cases,
+  return {...v,related:slugList(v.related),cases:Array.isArray(v.cases)?v.cases.map((c:any)=>c&&typeof c==='object'&&!Array.isArray(c)?{...c,url:inblogUrl(c.url)||cleanText(c.url),title:cleanText(c.title),date:cleanText(c.date),image:cleanText(c.image)}:c):v.cases,
    videos:Array.isArray(v.videos)?v.videos.map((x:any)=>x&&typeof x==='object'&&!Array.isArray(x)?{...x,youtube:cleanText(x.youtube),title:cleanText(x.title)}:x):v.videos}
  }
  if(kind==='doctor'){
   const v=withDoctorExtras(value,videos||[...defaults.video].sort((a,b)=>a.order-b.order))
-  return {...v,videos:Array.isArray(v.videos)?v.videos.map((x:any)=>x&&typeof x==='object'&&!Array.isArray(x)?{...x,youtube:cleanText(x.youtube),title:cleanText(x.title)}:x):v.videos,
+  return {...v,areas:slugList(v.areas),videos:Array.isArray(v.videos)?v.videos.map((x:any)=>x&&typeof x==='object'&&!Array.isArray(x)?{...x,youtube:cleanText(x.youtube),title:cleanText(x.title)}:x):v.videos,
    introVideo:v.introVideo&&typeof v.introVideo==='object'&&!Array.isArray(v.introVideo)?{...v.introVideo,youtube:cleanText(v.introVideo.youtube)}:v.introVideo,
    broadcast:plain(v.broadcast)&&Array.isArray(v.broadcast.items)?{...v.broadcast,items:v.broadcast.items.map((x:any)=>plain(x)?{...x,youtube:cleanText(x.youtube)}:x)}:v.broadcast}
  }

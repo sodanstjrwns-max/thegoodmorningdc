@@ -94,6 +94,10 @@ const mk=lib.markValue('doctor',kd);for(const p of ['focus.title','focus.groups.
 const mc2=lib.assemble([{kind:'doctor',key:'kang-dowook',live_json:JSON.stringify(mk.value)}]),mh=lib.applyMarks(lib.createPages(mc2).doctorPage(mc2.doctors.find(d=>d.slug==='kang-dowook')),mk.paths)
 assert.doesNotMatch(mh,/[-]/);assert.match(mh,/<a href="\/treatments\/sedation"><span data-edit="focus\.groups\.0\.items\.0\.text">/);assert.match(mh,/<h2><span data-edit="approach\.title">약력 다음에는,<\/span><br><span data-edit="approach\.title">/);assert.match(mh,/<p>“<span data-edit="approach\.quote">/)
 for(const tag of mh.match(/<[^>]+>/g))assert.ok(!/data-edit/.test(tag)||/^<span data-edit="[\w.]+">$/.test(tag),'markers never leak into attributes: '+tag)
+// 2026-12-23 수면임플란트: 관련 진료 칸을 추가만 하고 비워 두면 ""가 남아 미리보기가 「관련 진료가 아직 공개되지 않았습니다」로 막혔다.
+{const base=lib.defaults.treatment.find(t=>t.slug==='implant-sedation'),et=lib.normalizeEntry('treatment',{...base,related:['sedation','',' ']})
+assert.deepEqual(et.related,['sedation']);lib.validateReferences(lib.assemble([{kind:'treatment',key:'implant-sedation',live_json:JSON.stringify(et)}]))
+const bd=lib.defaults.doctor.find(d=>d.slug==='kang-dowook');assert.deepEqual(lib.normalizeEntry('doctor',{...bd,areas:[...bd.areas,'']}).areas,bd.areas)}
 console.log('unit ok')
 
 // ── 서버(로컬): 저장·공개·사진·영상 조각 업로드·206·미리보기 표식 ──
@@ -122,6 +126,8 @@ try{
  const pv=await (await request('content-preview/treatment/implant-sedation','POST',{value:res.value,mark:true})).json()
  assert.ok(pv.marked&&/data-edit="cases\.0\.title"/.test(pv.html)&&!/[-]/.test(pv.html),pv.error);assert.ok(pv.styles.some(s=>/^\/static\/style\.css\?v=/.test(s))&&pv.styles.some(s=>/^\/static\/media\.css/.test(s)))
  assert.doesNotMatch((await (await request('content-preview/treatment/implant-sedation','POST',{value:res.value})).json()).html,/data-edit/)
+ // 관련 진료에 빈 칸이 남은 원고(2026-12-23 운영 초안 모양)도 미리보기·보면서 고치기가 열려야 한다.
+ for(const mark of [false,true]){const r=await request('content-preview/treatment/implant-sedation','POST',{value:{...res.value,related:[...res.value.related,'']},mark});const j=await r.json();assert.equal(r.status(),200,j.error);assert.match(j.html,/수면/)}
  res=await save('treatment','implant-sedation',res.value,'publish',res.revision)
  let html=await pub('/treatments/implant-sedation')
  assert.match(html,/새 사례 &lt;img src=x/);assert.doesNotMatch(html,/<img src=x/);assert.match(html,new RegExp('src="'+thumb+'"'));assert.match(html,/원장이 붙인 묶음/);assert.match(html,new RegExp('data-video="'+id+'"'));assert.doesNotMatch(html,/data-edit|[-]/)
